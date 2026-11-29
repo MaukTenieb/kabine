@@ -297,7 +297,7 @@ const boiteUV = (w, h, d, k = 1.6) => { const g = new THREE.BoxGeometry(w, h, d)
 const bloc = (w, h, d, x, y, z, mat = matTole, rx = 0) => { const b = new THREE.Mesh(boiteUV(w, h, d), mat); b.position.set(x, y, z); b.rotation.x = rx; cab.add(b); return b; };
 /* cabine panoramique : vitre frontale de 6,6 m sur 2,4 m, deux vitres latérales en biais, montants fins d'aluminium.
    Repères (œil en 0 ; 0,12 ; -0,5, regard baissé de 7°) : bas de vitre à 24° sous l'horizon, haut à 27° au-dessus. */
-const W2 = 3.3, HB = -1.0, HH = 1.4, ZF = -3.0, HV = HH - HB, YV = (HH + HB) / 2;
+const W2 = 3.3, HB = -2.05, HH = 1.4, ZF = -3.0, HV = HH - HB, YV = (HH + HB) / 2;
 const matAlu = new THREE.MeshStandardMaterial({ color: 0x8d9195, metalness: 1, roughness: 0.34 });
 const matAnod = new THREE.MeshStandardMaterial({ color: 0x1d2024, metalness: 0.85, roughness: 0.42 });
 bloc(8.8, 0.5, 0.5, 0, HH + 0.25, ZF);                          /* traverse haute */
@@ -321,13 +321,19 @@ const TDB_K = 0.5;
 const tdb = document.createElement("canvas"); tdb.width = TDB_W * TDB_K; tdb.height = TDB_H * TDB_K; const tg = tdb.getContext("2d");
 const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpace; tTdb.anisotropy = 8; tTdb.generateMipmaps = false; tTdb.minFilter = THREE.LinearFilter;
 const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
-ecranTdb.position.set(0, -0.91, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
+ecranTdb.position.set(0, -1.62, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
 /* téléphone en portrait : la dalle panoramique se replie en deux rangées (zones 1 à 4 en haut, 5 à 7 en bas), même dessin, mêmes proportions */
 const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = TDB_H * 2 * TDB_K; const tgP = tdbP.getContext("2d");
 const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorSpace; tTdbP.anisotropy = 8; tTdbP.generateMipmaps = false; tTdbP.minFilter = THREE.LinearFilter;
 const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, EC_H * 2); let tdbPortrait = false;
+/* pupitre calé en bas du champ de vision, quel que soit le format : il suit le rayon issu de l'œil, à 2,44 m, et reste tourné vers le pilote */
+function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 : 0.27) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.72 : 0.85));
+  ecranTdb.position.set(0, 0.12 - 2.44 * Math.sin(th), -0.5 - 2.44 * Math.cos(th)); ecranTdb.rotation.x = -(Math.PI / 2 - th) + 0.24;
+  /* replié : la dalle entière tient dans la largeur visible, interrupteurs compris */
+  const p0 = innerHeight > innerWidth ? 0.4 : 0.27, hh = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), prof = 2.44 * Math.cos(th - p0);
+  ecranTdb.scale.setScalar(tdbPortrait ? Math.min(1, 0.94 * prof * Math.tan(hh) / (EC_W * TDB_PW / TDB_W / 2 + 0.45)) : 1); }
 function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; ecranTdb.material.map = p ? tTdbP : tTdb; ecranTdb.material.needsUpdate = true;
-  ecranTdb.children.forEach(c => { if (c.geometry && c.geometry.type === "PlaneGeometry") c.geometry = ecranTdb.geometry; }); ecranTdb.scale.setScalar(p ? 0.62 : 1); ecranTdb.position.y = p ? -0.78 : -0.91; }
+  ecranTdb.children.forEach(c => { if (c.geometry && c.geometry.type === "PlaneGeometry") c.geometry = ecranTdb.geometry; }); ecranTdb.scale.setScalar(1); }
 { const verre = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
   verre.position.z = 0.004; ecranTdb.add(verre);
   const cadre = new THREE.Mesh(boiteUV(EC_W + 0.16, EC_H + 0.14, 0.07), matAnod); cadre.position.z = -0.04; ecranTdb.add(cadre);
@@ -891,7 +897,7 @@ function appliqueForme(f, type) {
 }
 function nouveau() {
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
-  J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -0.25 : -0.13, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
+  J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -0.4 : -0.27, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
         pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: nbMis(), misT: 0, sautT: 0, sautCd: 0, gelR: 0 }; robot.position.y = 0; ogives.forEach(o => o.visible = true);
   { const bg = document.querySelector('[data-k="garde"]'); if (bg) bg.hidden = !bouclier(); }
   const type = ["lutteur", "colosse", "volant", "amphibie", "colonie"][(nuitN - 1) % 5], colosse = type === "colosse", volant = type === "volant";
@@ -1617,7 +1623,7 @@ function fin(gagne) {
 }
 
 /* ================= boucle ================= */
-function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; plieTdb(w / h < 0.9); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 50) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); }
+function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; plieTdb(w / h < 1.25); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 42) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); placeTdb(); }
 new ResizeObserver(taille).observe(canvas);
 addEventListener("resize", taille); taille();
 let dern = performance.now(), acc = 0, gel = 0, ralenti = 0, rouge = 0;
