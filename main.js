@@ -85,7 +85,7 @@ const repliPeau = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#3a3d32"; 
 const repliFacade = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#4a4d50"; g.fillRect(0, 0, w, h); for (let y = 8; y < h; y += 32) for (let x = 8; x < w; x += 32) { g.fillStyle = Math.random() < (nuit ? .25 : .05) ? "#e9c46a" : "#1d2228"; g.fillRect(x, y, 16, 18); } });
 const repliSol = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#26292c"; g.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
 const nrm = (n, r) => { const t = loader.load(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); return t; };
-const tF = n => tex(n, [2, 2], repliPeau), PEAUX = { hydre: tF("peau_hydre"), griffon: tF("peau_griffon"), orang: tF("peau_orang"), wyverne: tF("peau_wyverne"), drake: tF("peau_drake") };
+const tF = n => tex(n, [2, 2], repliPeau), PEAUX = { hydre: tF("peau_hydre"), griffon: tF("peau_griffon"), orang: tF("peau_orang"), wyverne: tF("peau_wyverne"), drake: tF("peau_drake"), squelette: tF("peau_os") };
 const tPeauAmph = tex("peau_amphibie", [2, 2], repliPeau), tPeauCol = tex("peau_colosse", [2, 2], repliPeau), tPeauVol = tex("peau_volant", [2, 2], repliPeau), tPeauColo = tex("peau_colonie", [2, 2], repliPeau);
 const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliPeau), tFacade = tex("facades", [1, 1], repliFacade), tSol = tex("sol", [60, 60], repliSol);
 
@@ -337,7 +337,7 @@ matPeau.onBeforeCompile = sh => {
     vec4 tp = texture2D(map, vPosO.zy / 8.0) * bw.x + texture2D(map, vPosO.xz / 8.0) * bw.y + texture2D(map, vPosO.xy / 8.0) * bw.z; diffuseColor *= tp;`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0,0.0,1.0))), 3.0); \n#include <dithering_fragment>'); };
 const monstre = new THREE.Group(); scene.add(monstre);
-const corps = new THREE.Group(); monstre.add(corps);
+const corps = new THREE.Group(); monstre.add(corps); let troncM;
 const ell = (rx, ry, rz, x, y, z, parent = corps, mat = matPeau) => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), mat); e.scale.set(rx, ry, rz); e.position.set(x, y, z); parent.add(e); return e; };
 /* tronc sculpté : garrot haut, croupe basse, ventre qui pend, peau bosselée */
 {
@@ -353,7 +353,7 @@ const ell = (rx, ry, rz, x, y, z, parent = corps, mat = matPeau) => { const e = 
     pa.setXYZ(i, x * (rx + grain), y * (ry + grain), z * 34);
   }
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, matPeau); m.position.set(0, 41, -1); corps.add(m);
+  const m = new THREE.Mesh(g, matPeau); m.position.set(0, 41, -1); corps.add(m); troncM = m;
 }
 /* membre effilé : cylindre lissé, rayons haut et bas, renflement musculaire */
 function membre(rh, rb, L, parent, y0, mat = matPeau) {
@@ -437,11 +437,76 @@ const ailes = new THREE.Group(); corps.add(ailes); ailes.visible = false;
   const tAile = loader.load("tex/aile.jpg", t => t.colorSpace = THREE.SRGBColorSpace); const matAile = new THREE.MeshStandardMaterial({ map: tAile, color: 0xd8ccc0, roughness: 0.65, side: THREE.DoubleSide, normalMap: matPeau.normalMap });
   for (const sx of [1, -1]) { const g = new THREE.Group(); g.position.set(sx * 9, 50, 6); g.scale.set(sx, 1, 1); const m = new THREE.Mesh(new THREE.ShapeGeometry(f, 24), matAile); m.rotation.x = -Math.PI / 2; g.add(m); ailes.add(g); g.userData.sx = sx; } }
 monstre.traverse(o => { if (o.isMesh) o.castShadow = true; });
+/* ================= squelette : d'après ses trois planches (debout, voûté, à quatre pattes) =================
+   tronc remplacé par colonne, cage thoracique et bassin ; membres amincis ; orbites vides où brûlent des flammes bleu, orange et vert */
+const SQ = { g: new THREE.Group(), flammes: [] };
+{ const mO = new THREE.MeshStandardMaterial({ map: PEAUX.squelette, color: 0xe6dcc4, roughness: 0.6, normalMap: matPeau.normalMap, normalScale: new THREE.Vector2(0.5, 0.5) }); SQ.mat = mO;
+  for (let i = 0; i < 16; i++) { const z = 30 - i * 4.2, y = 50 - Math.abs(i - 5) * 0.55 - (i > 10 ? (i - 10) * 1.4 : 0), v = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.1, 12), mO); v.rotation.x = Math.PI / 2; v.position.set(0, y, z); SQ.g.add(v);
+    const ep = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5, 6), mO); ep.position.set(0, y + 3.6, z - 0.6); ep.rotation.x = -0.5; SQ.g.add(ep); }
+  for (let i = 0; i < 9; i++) { const z = 22 - i * 3.6, r = 12.5 - Math.abs(i - 3.5) * 0.9, k = new THREE.Mesh(new THREE.TorusGeometry(r, 1.15, 8, 28, Math.PI * 1.55), mO);
+    k.rotation.set(0.18, 0, Math.PI * 0.5 - Math.PI * 0.775); k.scale.set(1.05, 1, 1); k.position.set(0, 47 - r * 0.62, z); SQ.g.add(k); }
+  const st = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.6, 24), mO); st.position.set(0, 29.5, 10); st.rotation.x = 0.1; SQ.g.add(st);
+  const bassin = new THREE.Mesh(new THREE.TorusGeometry(7.5, 2.6, 10, 24), mO); bassin.position.set(0, 41, -30); bassin.rotation.x = 1.1; bassin.scale.set(1.45, 1, 1); SQ.g.add(bassin);
+  for (const sx of [-1, 1]) { const om = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), mO); om.scale.set(5, 2.2, 8); om.position.set(sx * 11, 46, 20); om.rotation.z = sx * 0.5; SQ.g.add(om); }
+  SQ.g.traverse(o => { if (o.isMesh) o.castShadow = true; }); SQ.g.visible = false; corps.add(SQ.g);
+  const cv = document.createElement("canvas"); cv.width = 64; cv.height = 128; const c = cv.getContext("2d"), gr = c.createRadialGradient(32, 92, 2, 32, 80, 46);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.3, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = gr; c.beginPath(); c.moveTo(32, 2); c.quadraticCurveTo(62, 70, 32, 126); c.quadraticCurveTo(2, 70, 32, 2); c.fill();
+  const tf = new THREE.CanvasTexture(cv); tf.colorSpace = THREE.SRGBColorSpace;
+  for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tf, color: [0x4f8cff, 0xff8a2a, 0x58f0a0][k], blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    sp.position.set(sx * 4.5, 3, 11.5); sp.visible = false; tetM.add(sp); SQ.flammes.push({ sp, sx, k }); }
+  const orb = new THREE.MeshBasicMaterial({ color: 0x050302 }); SQ.orbites = [-1, 1].map(sx => { const o = new THREE.Mesh(new THREE.SphereGeometry(1.9, 12, 10), orb); o.scale.z = 0.5; o.position.set(sx * 4.5, 2, 11.2); o.visible = false; tetM.add(o); return o; }); }
+function squeletteActif(on) { SQ.actif = on; SQ.g.visible = on; troncM.visible = !on; SQ.orbites.forEach(o => o.visible = on); SQ.flammes.forEach(f => f.sp.visible = on);
+  tetM.children.forEach(o => { if (o.isMesh && o.geometry.type === "SphereGeometry" && o.material.clearcoat) o.visible = !on; });
+  pattes.forEach(p => { p.hanche.userData.peau.visible = !on && p.hanche.visible; if (!p.os) { p.os = []; const os = (L, r, par, y0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, L, 12).translate(0, -L / 2, 0), SQ.mat); m.position.y = y0; m.castShadow = true; par.add(m); p.os.push(m);
+      const nd = new THREE.Mesh(new THREE.SphereGeometry(r * 1.55, 14, 10), SQ.mat); nd.position.y = y0; par.add(nd); p.os.push(nd); }; os(21, 2.6, p.hanche, 0); os(17, 2.1, p.genou, 0); }
+    p.os.forEach(m => m.visible = on); p.pied.material = on ? SQ.mat : matPeau; p.pied.scale.set(on ? 4 : 6, on ? 1.6 : 3, on ? 7 : 8); }); }
+function majSquelette(dt, t) { if (!SQ.actif) return;
+  for (const f of SQ.flammes) { const ph = t * (7 + f.k * 2.3) + f.sx * 1.7 + f.k * 2, h = 4.5 + 2.2 * Math.sin(ph) + 1.2 * Math.sin(ph * 2.7);
+    f.sp.scale.set(2.6 + 0.5 * Math.sin(ph * 1.3), h + f.k * 1.2, 1); f.sp.position.set(f.sx * (4.5 + 0.6 * Math.sin(ph * 0.7) + f.k * 0.5), 3 + h * 0.45 + f.k * 0.6, 11.5 - f.k * 0.8); f.sp.material.opacity = 0.75 - f.k * 0.12; }
+  /* tête de marionnette : à-coups brefs, inclinaison sèche */
+  if (Math.random() < dt * 0.7) SQ.coup = (Math.random() - 0.5) * 0.5; SQ.coup = (SQ.coup || 0) * Math.exp(-dt * 3); tetM.rotation.z += (SQ.coup - tetM.rotation.z) * Math.min(1, dt * 14); }
+/* ================= wyrm : corps de serpent sans pattes =================
+   tube de 140 m recalculé à chaque image le long du chemin parcouru par la tête (follow-the-leader) ; ondulation croissante vers la queue */
+const WY = { S: 64, R: 14, L: 140, pts: [], actif: false };
+{ const g = new THREE.BufferGeometry(), nv = (WY.S + 1) * (WY.R + 1), idx = [];
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
+  const uv = new Float32Array(nv * 2); for (let i = 0; i <= WY.S; i++) for (let j = 0; j <= WY.R; j++) { const k = i * (WY.R + 1) + j; uv[k * 2] = j / WY.R * 2; uv[k * 2 + 1] = i / WY.S * WY.L / 9; }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  for (let i = 0; i < WY.S; i++) for (let j = 0; j < WY.R; j++) { const a = i * (WY.R + 1) + j, b = a + WY.R + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  g.setIndex(idx); const tW = loader.load("tex/peau_wyverne.jpg", t => t.colorSpace = THREE.SRGBColorSpace); tW.wrapS = tW.wrapT = THREE.RepeatWrapping;
+  WY.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tW, color: 0xa8b0a0, roughness: 0.45, normalMap: nrm("n_peau", 1), normalScale: new THREE.Vector2(0.7, 0.7) }));
+  WY.mesh.frustumCulled = false; WY.mesh.castShadow = true; WY.mesh.visible = false; scene.add(WY.mesh);
+  WY.tete = new THREE.Group(); scene.add(WY.tete); WY.tete.visible = false; }
+const wA = new THREE.Vector3(), wB = new THREE.Vector3(), wT = new THREE.Vector3(), wN = new THREE.Vector3(), wBi = new THREE.Vector3(), wQ = new THREE.Quaternion(), wS = new THREE.Vector3();
+function wyrmActif(on) { WY.actif = on; WY.mesh.visible = WY.tete.visible = on; WY.pts.length = 0; if (!on && WY.etat === undefined) { WY.etat = false; return; }
+  if (on === WY.etat) return; WY.etat = on;
+  corps.traverse(o => { if (!o.isMesh || o === pointFaible) return; if (on) { o.userData.vis0 = o.visible; o.visible = false; } else if (o.userData.vis0 !== undefined) o.visible = o.userData.vis0; });
+  if (on && !WY.tete.children.length) { const h = tetM.clone(true), im = tetM.children.indexOf(machoire); h.position.set(0, 0, 0); h.rotation.set(0, 0, 0); h.scale.set(1, 1, 1);
+    h.traverse(o => { if (o.isMesh) { o.visible = o.userData.vis0 ?? true; if (o.material === matPeau) o.material = WY.mesh.material; } if (o.isSprite) o.visible = false; }); SQ.orbites.forEach((x, k) => { const c = h.children[tetM.children.indexOf(x)]; if (c) c.visible = false; });
+    h.children.forEach((c, k) => { if (tetesHydre.includes(tetM.children[k]) || bec === tetM.children[k] || (cornes.includes(tetM.children[k]))) c.visible = false; }); WY.tete.add(h); WY.mach = h.children[im]; } }
+function majWyrm(dt, t) { if (!WY.actif) return; const e = monstre.scale.x;
+  tetM.updateWorldMatrix(true, false); tetM.matrixWorld.decompose(wA, wQ, wS); WY.tete.position.copy(wA); WY.tete.quaternion.copy(wQ); WY.tete.scale.copy(wS); WY.mach.rotation.x = machoire.rotation.x;
+  /* chemin : un point tous les 2 m, du cou vers l'arrière */
+  const cou0 = new THREE.Vector3(0, -2, -10).applyQuaternion(wQ).multiplyScalar(e).add(wA);
+  if (WY.pts.length && WY.pts[0].distanceTo(cou0) > 30) WY.pts.length = 0;
+  if (!WY.pts.length || WY.pts[0].distanceTo(cou0) > 2) { WY.pts.unshift(cou0.clone()); if (WY.pts.length > 200) WY.pts.length = 200; } else WY.pts[0].copy(cou0);
+  const arr = new THREE.Vector3(0, 0, -1).applyQuaternion(wQ); arr.y = 0; arr.normalize(); while (WY.pts.length < 2) WY.pts.push(cou0.clone().addScaledVector(arr, 6));
+  const pos = WY.mesh.geometry.attributes.position, nor = WY.mesh.geometry.attributes.normal, L = WY.L * e;
+  const ech = s => { let d = s * L; for (let i = 0; i < WY.pts.length - 1; i++) { const l = WY.pts[i].distanceTo(WY.pts[i + 1]); if (d <= l) return wB.copy(WY.pts[i]).lerp(WY.pts[i + 1], d / l); d -= l; }
+    const n = WY.pts.length, a = WY.pts[n - 1], b = WY.pts[n - 2], dir = wB.copy(a).sub(b).normalize(); return wB.copy(a).addScaledVector(dir, d); };
+  for (let i = 0; i <= WY.S; i++) { const s = i / WY.S, c = ech(s).clone(), c2 = ech(Math.min(1, s + 1 / WY.S)).clone();
+    wT.copy(c2).sub(c); if (wT.lengthSq() < 1e-6) wT.set(0, 0, 1); wT.normalize(); wBi.crossVectors(wT, new THREE.Vector3(0, 1, 0)).normalize(); if (wBi.lengthSq() < 0.1) wBi.set(1, 0, 0); wN.crossVectors(wBi, wT).normalize();
+    const r = Math.max(0.6, 8.5 * e * (1 - 0.9 * Math.pow(s, 1.4)) * (1 + 0.05 * Math.sin(s * 60)));
+    const ond = Math.sin(s * 9 - t * 3.2) * 4 * e * Math.min(1, s * 3) * (0.4 + Math.min(1, M.vit / 12)); c.addScaledVector(wBi, ond); const hs = Math.min(1, s / 0.14); c.y = Math.max(r * 0.75, WY.pts[0].y * (1 - hs * hs * (3 - 2 * hs)) + r * 0.75 * hs * hs * (3 - 2 * hs)); /* corps couché au sol, seul le cou se dresse */
+    for (let j = 0; j <= WY.R; j++) { const a = j / WY.R * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), k = i * (WY.R + 1) + j, nx = wBi.x * ca + wN.x * sa, ny = wBi.y * ca + wN.y * sa * 0.85, nz = wBi.z * ca + wN.z * sa;
+      pos.setXYZ(k, c.x + nx * r, c.y + ny * r, c.z + nz * r); nor.setXYZ(k, nx, ny, nz); } }
+  pos.needsUpdate = nor.needsUpdate = true; WY.mesh.geometry.computeBoundingSphere();
+}
 /* ================= animation procédurale (skill game-feel) =================
    couche visuelle seule, posée après la simulation : elle ne touche ni les collisions ni la visée */
 const torse = corps.children.find(c => c.isMesh), AN = { capAv: 0, queueV: 0, queueA: 0, sq: 0, sqV: 0, etatAv: "", teteY: 0, teteX: 0 };
 const vT = new THREE.Vector3(), vM = new THREE.Vector3();
-function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort";
+function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort"; majWyrm(dt, t); majSquelette(dt, t);
   /* tête : suit la cabine avec retard, angles bornés */
   tete.getWorldPosition(vT); tetM.getWorldPosition(vM); const loc = vT.clone(); monstre.worldToLocal(loc); const tl = vM.clone(); monstre.worldToLocal(tl);
   const dx = loc.x - tl.x, dz = loc.z - tl.z, dy = loc.y - tl.y, yaw = clamp(Math.atan2(dx, dz), -0.6, 0.6), pitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.45, 0.35);
@@ -525,9 +590,10 @@ function prepareHydre() { if (tetesHydre.length) return; const tete0 = tetM.chil
     const h = tete0.clone(); h.scale.multiplyScalar(0.55); h.position.set(cote * 8, 30, 26); g.add(h);
     g.position.set(cote * (3 + rang * 2.5), 44, 22 - rang * 4); g.rotation.z = -cote * 0.12 * rang; corps.add(g); tetesHydre.push(g); } }
 function appliqueForme(f, type) {
+  squeletteActif(f === "squelette");
   const amph = type === "amphibie", volant = type === "volant", colosse = type === "colosse";
-  cornes.forEach(c => c.visible = !["orang", "griffon", "hydre"].includes(f)); bec.visible = f === "griffon";
-  tetesHydre.forEach(g => g.visible = false); queue.forEach(q => q.visible = true); queue[0].parent.visible = f !== "orang";
+  cornes.forEach(c => c.visible = !["orang", "griffon", "hydre", "squelette"].includes(f)); bec.visible = f === "griffon";
+  tetesHydre.forEach(g => g.visible = false); queue.forEach(q => q.visible = true); queue[0].parent.visible = f !== "orang" && f !== "squelette";
   if (PEAUX[f]) { matPeau.map = PEAUX[f]; matPeau.needsUpdate = true; }
   ailes.traverse(o => { if (o.isMesh) { const m = o.material; if (!m.userData.m0) m.userData.m0 = m.map; m.map = f === "griffon" ? PEAUX.griffon : f === "wyverne" ? PEAUX.wyverne : m.userData.m0; m.needsUpdate = true; } });
   const ecart = 0.88 + Math.random() * 0.24; monstre.scale.multiplyScalar(ecart);
@@ -537,6 +603,8 @@ function appliqueForme(f, type) {
   if (f === "orang") { plaques.forEach(c => c.visible = false); epines.forEach(e => e.visible = false); tetM.scale.set(1.25, 1.1, 0.55); matPeau.roughness = 0.95; }
   if (f === "drake") { epines.forEach(e => { e.visible = true; e.scale.setScalar(0.4); }); plaques.forEach(c => c.visible = false); tetM.scale.set(1.2, 0.85, 0.9); }
   if (f === "griffon") { matPeau.roughness = 0.9; tetM.scale.set(0.8, 0.95, 0.8); }
+  if (f === "squelette") { matPeau.map = PEAUX.squelette; matPeau.color.setHex(0xe6dcc4); matPeau.roughness = 0.6; plaques.forEach(c => c.visible = false); epines.forEach(e => e.visible = false); tetM.scale.set(1.08, 1.05, 0.88); ticket("QG : un squelette. Les flammes des orbites signalent la tête."); }
+  wyrmActif(f === "wyrm");
 }
 function nouveau() {
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
@@ -1092,7 +1160,7 @@ function tenir(bt, fait) {
 }
 function demarrer() { Son.ton(60, 2, "sawtooth", 0.3, 60); nouveau(); mode = "combat"; ecran.hidden = true; if (!tactile) canvas.requestPointerLock?.(); }
 const ENNEMIS = [["lutteur", "Lutteur"], ["colosse", "Colosse"], ["volant", "Volant"], ["amphibie", "Amphibie"], ["colonie", "Colonie"]];
-const FORMES = [["hydre", "Hydre", "lutteur"], ["drake", "Drake", "lutteur"], ["orang", "Orang-outan", "colosse"], ["griffon", "Griffon", "volant"], ["wyverne", "Wyverne", "volant"]];
+const FORMES = [["hydre", "Hydre", "lutteur"], ["drake", "Drake", "lutteur"], ["orang", "Orang-outan", "colosse"], ["griffon", "Griffon", "volant"], ["wyverne", "Wyverne", "volant"], ["wyrm", "Wyrm", "amphibie"], ["squelette", "Squelette", "lutteur"]];
 const NOMS = Object.fromEntries([...ENNEMIS, ...FORMES].map(e => [e[0], e[1]]));
 let choixForme = null;
 let choix = "partie";
@@ -1186,4 +1254,4 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
+window.__cabine = { WY, SQ, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
