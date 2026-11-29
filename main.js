@@ -820,8 +820,8 @@ function prepareHydre() { if (tetesHydre.length) return;
 /* modèles sculptés (Hunyuan3D 2.1, d'après les planches lutteur, colosse, hydre) : maillage unique, lié à l'ossature procédurale
    — chaque os du modèle suit une articulation existante (tronc, cou, tête, mâchoire, cinq vertèbres de queue, hanches, genoux) ; poids par distance aux segments */
 /* options par planche : tête à droite sur la planche (retourne), échelle, pattes absentes */
-const MODELES = Object.fromEntries(["lutteur", "colosse", "hydre", "amphibie", "drake", "griffon", "wyverne", "wyrm", "squelette", "volant", "salamandre", "regenere"].map(id => [id, "modeles/" + id + ".bin"]));
-const OPT_M = { volant: { retourne: true, echelle: 0.62 }, salamandre: { retourne: true }, regenere: { retourne: true }, wyrm: { pattes: false } }, MOD = {}, HANCHES0 = pattes.map(p => p.hanche.position.clone()), COU0 = cou.position.clone();
+const MODELES = Object.fromEntries(["lutteur", "colosse", "hydre", "amphibie", "drake", "griffon", "wyverne", "wyrm", "squelette", "volant", "salamandre", "regenere", "orang", "givre", "pustule", "brasier"].map(id => [id, "modeles/" + id + ".bin"]));
+const OPT_M = { volant: { retourne: true, echelle: 0.62 }, salamandre: { retourne: true }, brasier: { retourne: true }, regenere: { retourne: true }, wyrm: { pattes: false } }, MOD = {}, HANCHES0 = pattes.map(p => p.hanche.position.clone()), COU0 = cou.position.clone();
 let modeleVu = null, cachesM = [];
 async function chargeModele(id) { const b = await fetch(MODELES[id]).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); const h = new DataView(b), nv = h.getUint32(0, true), ni = h.getUint32(4, true);
   const lo = [0, 1, 2].map(i => h.getFloat32(8 + i * 4, true)), k = [0, 1, 2].map(i => h.getFloat32(20 + i * 4, true)), q = new Uint16Array(b.slice(32, 32 + nv * 6)), pos = new Float32Array(nv * 3);
