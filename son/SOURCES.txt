@@ -8,3 +8,24 @@ cri.mp3          Lizard Point, Cornwall - Foghorn with rain, ralenti à 62 % (ra
 vapeur.mp3       Whistle, steam and wheels, Toddington Station (radio aporee) https://archive.org/details/aporee_53147_60730
 alarme.mp3       Poznan, balcony - alarm siren (Maciej Janasik, radio aporee) https://archive.org/details/aporee_10272_33935
 effondrement.mp3 Hamburg - Demolition of the parking deck (radio aporee) https://archive.org/details/aporee_63308_72823
+
+Ajouts du 29 nov. 2026 — Internet Archive, CC0 (Sound Effects Library, USC ; Designer's Choice Collection) et marque du domaine public (radio aporee)
+v_dragon0, v_dragon1   SSE_Library_CREATURES — DRAGON/Two dragons scream
+v_souffle              SSE_Library_CREATURES — DRAGON/Dragon spits fire; breathy roar; gas jet
+v_bete0, v_bete1       SSE_Library_CREATURES — BEAST/Mythical beast groans and screams; lower
+v_alligator            SSE_Library_CREATURES — DINOSAUR/Large alligator growls
+v_mastodon             SSE_Library_CREATURES — DINOSAUR/Mastodon growls
+v_siffle               SSE_Library_CREATURES — DINOSAUR/Large alligator hiss; twice
+v_arbre                SSE_Library_CREATURES — MISC/Giant tree groans
+v_mutant0, v_mutant1   SSE_Library_CREATURES — HUMANOID/Mutant whispering; deep & growling
+ailes                  SSE_Library_CREATURES — AVIAN/Giant fantasy bird wings flapping
+v_lion                 SSE_Library_ANIMALS — CAT WILD/Lion roars & snarls 1
+puits, puits1          SSE_Library_EXPLOSIONS — REAL/OIL WELL_Oil well bursts; then explodes; very strange noise
+champ                  SSE_Library_AMBIENCE — INDUSTRIAL/OIL FIELD_Oil field background
+guerre, lointain       SSE_Library_AMBIENCE — WARFARE/Battle background with heavy bombardment
+throb                  SSE_Library_SCIFI — ENERGY/Rhythmic low frequency thump or throb
+machine                SSE_Library_SCIFI — MACHINE/Pulsing rising machine sound with roar
+surcharge              SSE_Library_SCIFI — COMPUTER/Computer overload & fail
+valve0, valve1         Designers-Choice-Collection-Metal — FRICTION/Valve Squeaks (Nicholas Judy)
+corne                  aporee_34666_39860 — concert de cornes de navires, port du Pirée, Épiphanie 2017
+radio                  aporee_17190_20026 — radio, alerte tempête, Houston, Noël 2012

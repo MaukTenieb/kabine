@@ -552,7 +552,7 @@ const jets = [], lumGorge = new THREE.PointLight(0xffffff, 0, 90, 2); tetM.add(l
 const COUL = { pus: 0x4dffc0, feu: 0xff7a2a, elec: 0xb9a8ff, glace: 0x9fd8ff };
 function lanceJet(type) { const from = tetM.localToWorld(new THREE.Vector3(0, -2, 18)), to = new THREE.Vector3(); camera.getWorldPosition(to);
   const sp = []; for (let i = 0; i < 15; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: FX[type][i % 3], color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, opacity: 0, rotation: Math.random() * 6.28 })); scene.add(s); sp.push(s); }
-  jets.push({ type, t: 0, from, to, sp, len: from.distanceTo(to), fait: false }); Son.joue(type === "elec" ? "tonnerre2" : "vapeur", 0.7, type === "feu" ? 0.6 : 1.3); }
+  jets.push({ type, t: 0, from, to, sp, len: from.distanceTo(to), fait: false }); if (type === "elec") { Son.dehors("surcharge", 0.8, 0.7); Son.dehors("tonnerre2", 0.5, 1.2); } else if (type === "feu") Son.dehors("v_souffle", 0.9, 0.8); else Son.dehors("vapeur", 0.7, 1.3); }
 function majJets(dt) { for (let j = jets.length - 1; j >= 0; j--) { const e = jets[j]; e.t += dt; const v = e.type === "glace" ? 95 : e.type === "elec" ? 260 : 110, front = Math.min(1, e.t * v / e.len), fin = Math.max(0, e.t - e.len / v);
     e.sp.forEach((s, i) => { const u = i / 14 * front; s.position.lerpVectors(e.from, e.to, u); s.position.y += Math.sin(i * 7.1 + e.t * 9) * 1.5 * u; s.position.x += Math.cos(i * 3.3 + e.t * 7) * 1.5 * u;
       const k = (e.type === "elec" ? 30 : 8) + 34 * u; s.scale.set(k * 1.8, k, 1); s.material.rotation += dt * (i % 2 ? 1.5 : -1.2); s.material.opacity = Math.max(0, 0.9 - fin * 2) * (e.type === "elec" ? (Math.random() < .5 ? 1 : 0.2) : 1); });
@@ -582,7 +582,7 @@ function majPouvoirs(dt) { majTraces(dt); majJets(dt); if (!M || M.etat === "mor
   /* bond : il se ramasse 0,7 s, puis saute vers toi et retombe à 40 m */
   if (M.bond && !M.vol) { M.cdBond -= dt;
     if (M.cdBond <= 0 && !M.prep && M.etat === "rode" && dist > 75 && dist < 175) { const d = new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z).normalize();
-      M.vol = { t: -0.7, dur: 1.5, from: M.pos.clone(), to: new THREE.Vector3(robot.position.x, 0, robot.position.z).addScaledVector(d, -40) }; M.cdBond = 9 + Math.random() * 6; ticket("Il se ramasse pour bondir."); Son.cri(); } }
+      M.vol = { t: -0.7, dur: 1.5, from: M.pos.clone(), to: new THREE.Vector3(robot.position.x, 0, robot.position.z).addScaledVector(d, -40) }; M.cdBond = 9 + Math.random() * 6; ticket("Il se ramasse pour bondir."); if (["volant", "griffon", "wyverne", "drake"].includes(M.type)) Son.dehors("ailes", 1, 0.6); else Son.grogne(Son.VOIX[M.forme] ? M.forme : M.type); Son.cri(); } }
   if (M.vol) { const V = M.vol; V.t += dt;
     if (V.t < 0) corps.position.y -= 5 * (1 + V.t / 0.7);
     else { const s = Math.min(1, V.t / V.dur); M.pos.lerpVectors(V.from, V.to, s); M.vit = 0; M.cap = Math.atan2(V.to.x - V.from.x, -(V.to.z - V.from.z));
@@ -683,7 +683,7 @@ function majWyrm(dt, t) { if (!WY.actif) return; const e = monstre.scale.x;
    couche visuelle seule, posée après la simulation : elle ne touche ni les collisions ni la visée */
 const torse = corps.children.find(c => c.isMesh), AN = { capAv: 0, queueV: 0, queueA: 0, sq: 0, sqV: 0, etatAv: "", teteY: 0, teteX: 0 };
 const vT = new THREE.Vector3(), vM = new THREE.Vector3();
-function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort"; majWyrm(dt, t); majSquelette(dt, t); majPetrole(dt, t);
+function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort"; majWyrm(dt, t); majSquelette(dt, t); majPetrole(dt, t); Son.majCiel(dt, PETROLE.k);
   /* tête : suit la cabine avec retard, angles bornés */
   tete.getWorldPosition(vT); tetM.getWorldPosition(vM); const loc = vT.clone(); monstre.worldToLocal(loc); const tl = vM.clone(); monstre.worldToLocal(tl);
   const dx = loc.x - tl.x, dz = loc.z - tl.z, dy = loc.y - tl.y, yaw = clamp(Math.atan2(dx, dz), -0.6, 0.6), pitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.45, 0.35);
@@ -733,10 +733,10 @@ const Son = {
   ctx: null, g: null, vol: 0.6,
   init() { if (this.ctx) return; try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.maitre = this.ctx.createGain(); this.maitre.gain.value = this.vol; const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.15; this.maitre.connect(lim); lim.connect(this.ctx.destination);
     /* bus séparés (skill audio-design) : effets, ambiance ; l'ambiance baisse sous les impacts (ducking), un limiteur garde la crête sous -1 dBTP */
-    this.g = this.ctx.createGain(); this.g.gain.value = 0.5; this.g.connect(this.maitre); this.amb = this.ctx.createGain(); this.amb.gain.value = 0.6; this.amb.connect(this.maitre); this.ronron(); this.charger(); } catch (e) { this.ctx = null; } },
+    this.g = this.ctx.createGain(); this.g.gain.value = 0.5; this.g.connect(this.maitre); this.amb = this.ctx.createGain(); this.amb.gain.value = 0.6; this.amb.connect(this.maitre); this.vitre(); this.ronron(); this.charger(); } catch (e) { this.ctx = null; } },
   /* échantillons réels, domaine public, Internet Archive (son/SOURCES.txt) ; la synthèse reste en secours */
-  buf: {}, NOMS: ["laser", "charge", "tonnerre0", "tonnerre1", "tonnerre2", "metal0", "metal1", "metal2", "metal3", "cabine", "cri", "vapeur", "alarme", "effondrement"],
-  charger() { this.NOMS.forEach(n => fetch(`son/${n}.mp3`).then(r => r.arrayBuffer()).then(a => this.ctx.decodeAudioData(a)).then(b => { this.buf[n] = b; if (n === "cabine") this.joue("cabine", 0.5, 1, true, this.amb); }).catch(() => {})); },
+  buf: {}, NOMS: ["laser", "charge", "tonnerre0", "tonnerre1", "tonnerre2", "metal0", "metal1", "metal2", "metal3", "cabine", "cri", "vapeur", "alarme", "effondrement", "v_dragon0", "v_dragon1", "v_souffle", "v_bete0", "v_bete1", "v_alligator", "v_mastodon", "v_lion", "v_siffle", "v_arbre", "v_mutant0", "v_mutant1", "ailes", "puits", "puits1", "lointain", "machine", "surcharge", "valve0", "valve1", "corne", "radio", "champ", "throb", "guerre"],
+  charger() { this.NOMS.forEach(n => fetch(`son/${n}.mp3`).then(r => r.arrayBuffer()).then(a => this.ctx.decodeAudioData(a)).then(b => { this.buf[n] = b; if (n === "cabine") this.joue("cabine", 0.5, 1, true, this.amb); if (this.LITS[n]) this.lit(n); }).catch(() => {})); },
   joue(n, g = 1, rate = 1, boucle = false, bus = null) { const b = this.buf[n]; if (!this.ctx || !b) return false; const s = this.ctx.createBufferSource(), a = this.ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; s.loop = boucle; a.gain.value = g; s.connect(a); a.connect(bus || this.g);
     if (!bus && g > 0.7 && this.amb) { const t = this.ctx.currentTime; this.amb.gain.cancelScheduledValues(t); this.amb.gain.setTargetAtTime(0.25, t, 0.03); this.amb.gain.setTargetAtTime(0.6, t + 0.6, 0.4); }
     s.start(); return true; },
@@ -744,15 +744,35 @@ const Son = {
   ton(f, d, type = "sine", g = 0.4, gl = 0) { if (!this.ctx) return; const t = this.ctx.currentTime, o = this.ctx.createOscillator(), a = this.ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (gl) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + gl), t + d); a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.001, t + d); o.connect(a); a.connect(this.g); o.start(t); o.stop(t + d + .05); },
   bruit(d, fr, g = 0.3, q = 1) { if (!this.ctx) return; const n = Math.floor(this.ctx.sampleRate * d), b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), c = b.getChannelData(0); for (let i = 0; i < n; i++) c[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), a = this.ctx.createGain(); s.buffer = b; f.type = "bandpass"; f.frequency.value = fr; f.Q.value = q; a.gain.value = g; s.connect(f); f.connect(a); a.connect(this.g); s.start(); },
   ronron() { if (!this.ctx) return; const o = this.ctx.createOscillator(), a = this.ctx.createGain(); o.type = "sawtooth"; o.frequency.value = 38; a.gain.value = 0.035; const f = this.ctx.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 120; o.connect(f); f.connect(a); a.connect(this.g); o.start(); },
-  pas() { this.ton(48, 0.7, "sine", 0.8, -18); this.bruit(0.5, 180, 0.5, 0.7); this.bruit(0.15, 2500, 0.05); },
-  pasMonstre(k) { if (!this.un("tonnerre", 3, 0.9 * k, 0.75)) { this.ton(36, 0.9, "sine", 0.6 * k, -10); this.bruit(0.4, 120, 0.4 * k, 0.6); } },
+  pas() { if (Math.random() < 0.45) this.articule(); this.ton(48, 0.7, "sine", 0.8, -18); this.bruit(0.5, 180, 0.5, 0.7); this.bruit(0.15, 2500, 0.05); },
+  pasMonstre(k) { if (!this.dehors("tonnerre" + (Math.random() * 3 | 0), 0.95 * k, 0.7)) { this.ton(36, 0.9, "sine", 0.6 * k, -10); this.bruit(0.4, 120, 0.4 * k, 0.6); } },
   vanne() { if (!this.joue("vapeur", 0.8)) this.bruit(1.2, 2600, 0.35, 0.8); },
   relais() { this.bruit(0.05, 3200, 0.35, 2); },
   /* 29 nov. 2026 (Mauk Tenieb) : sous le ronflement, le battement lent d'une pompe — à la limite de l'audible */
   pompe() { if (!this.ctx) return; this.ton(34, 0.34, "sine", 0.11, -6); setTimeout(() => this.ton(29, 0.46, "sine", 0.08, -6), 300); },
   coup() { this.ton(70, 0.5, "triangle", 0.5, -35); if (!this.un("metal", 4, 1, 0.7)) this.bruit(0.35, 700, 0.6, 0.8); },
   impact() { this.ton(40, 1.1, "sawtooth", 0.4, -12); if (!(this.un("metal", 4, 1, 0.55) && this.un("tonnerre", 3, 0.8, 1.1))) { this.bruit(0.9, 380, 0.7, 0.6); this.bruit(0.3, 4000, 0.1); } },
-  cri() { if (!this.joue("cri", 1, 0.9 + Math.random() * 0.2)) { [130, 137, 196].forEach((f, i) => this.ton(f, 1.8, "sawtooth", 0.18, -80 - i * 10)); this.bruit(1.6, 600, 0.25, 0.5); } },
+  cri() { if (M && this.voix(this.VOIX[M.forme] ? M.forme : M.type, M.type === "colosse" ? 1.25 : 1)) return; if (!this.joue("cri", 1, 0.9 + Math.random() * 0.2)) { [130, 137, 196].forEach((f, i) => this.ton(f, 1.8, "sawtooth", 0.18, -80 - i * 10)); this.bruit(1.6, 600, 0.25, 0.5); } },
+
+  /* 29 nov. 2026 — enregistrements CC0 et domaine public d'Internet Archive (son/SOURCES.txt).
+     Tout ce qui vient de dehors passe par la vitre : passe-bas puis réverbe de ville (réponse impulsionnelle synthétique, 2,8 s). */
+  vitre() { const c = this.ctx, lp = c.createBiquadFilter(), cv = c.createConvolver(), sec = c.createGain(), hum = c.createGain(), n = c.sampleRate * 2.8, ir = c.createBuffer(2, n, c.sampleRate);
+    for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < c.sampleRate * 0.012 ? 0 : 1); }
+    cv.buffer = ir; lp.type = "lowpass"; lp.frequency.value = 2400; lp.Q.value = 0.4; this.ext = c.createGain(); this.ext.gain.value = 0.9; this.ext.connect(lp); lp.connect(sec); lp.connect(cv); cv.connect(hum); sec.gain.value = 0.8; hum.gain.value = 0.35; sec.connect(this.maitre); hum.connect(this.maitre); this.lpVitre = lp; },
+  /* lits permanents : réacteur du robot, champ pétrolifère (à la limite de l'audible), bataille lointaine */
+  LITS: { throb: [0.16, "amb", 0.8], champ: [0.07, "amb", 0.85], guerre: [0.05, "ext", 0.7] }, lits: {},
+  lit(n) { const [g, bus, r] = this.LITS[n], c = this.ctx, s = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(); s.buffer = this.buf[n]; s.loop = true; s.playbackRate.value = r; f.type = "lowpass"; f.frequency.value = n === "champ" ? 700 : 4000; a.gain.value = g; s.connect(f); f.connect(a); a.connect(bus === "ext" ? this.ext : this.amb); s.start(0, Math.random() * this.buf[n].duration); this.lits[n] = a; },
+  dehors(n, g = 1, rate = 1) { return this.joue(n, g, rate * (0.94 + Math.random() * 0.12), false, this.ext); },
+  /* voix par famille : deux couches (voix, sous-octave pour la masse), hauteur selon la taille */
+  VOIX: { colonie: ["v_bete1", "v_siffle"], amphibie: ["v_alligator", "v_siffle"], volant: ["v_dragon0", "v_dragon1"], lutteur: ["v_lion", "v_mastodon"], colosse: ["v_mastodon", "v_bete0"], hydre: ["v_siffle", "v_dragon1"], griffon: ["v_dragon0", "v_lion"], orang: ["v_lion", "v_bete0"], wyrm: ["v_siffle", "v_arbre"], drake: ["v_dragon1", "v_bete0"], wyverne: ["v_dragon0", "v_siffle"], squelette: ["v_mutant0", "v_arbre"], salamandre: ["v_siffle", "v_souffle"], regenere: ["v_mutant1", "v_bete1"], brasier: ["v_souffle", "v_dragon1"], pustule: ["v_mutant1", "v_alligator"], givre: ["v_bete0", "v_arbre"] },
+  voix(type, k = 1) { const v = this.VOIX[type] || this.VOIX.colosse, a = v[Math.random() * v.length | 0], r = (0.62 + Math.random() * 0.14) / Math.max(0.8, k);
+    if (!this.dehors(a, 1, r)) return false; this.dehors(a, 0.55, r * 0.5); if (Math.random() < 0.4) this.dehors("cri", 0.35, 0.85); return true; },
+  grogne(type) { const v = this.VOIX[type] || this.VOIX.colosse; this.dehors(v[Math.random() * v.length | 0], 0.32, 0.5 + Math.random() * 0.1); },
+  radio() { if (!this.buf.radio || !this.ctx) return; const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), a = c.createGain(), t = c.currentTime, d = 1.1 + Math.random() * 0.8; s.buffer = this.buf.radio; f.type = "bandpass"; f.frequency.value = 1700; f.Q.value = 1.6; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(0.35, t + 0.03); a.gain.setValueAtTime(0.35, t + d - 0.08); a.gain.linearRampToValueAtTime(0, t + d); s.connect(f); f.connect(a); a.connect(this.g); s.start(t, Math.random() * (this.buf.radio.duration - d), d); this.relais(); },
+  articule() { this.joue("valve" + (Math.random() * 2 | 0), 0.22, 0.55 + Math.random() * 0.25); },
+  /* événements lointains : cornes de port, puits qui éclate (le Kerema), barrage d'artillerie */
+  ciel: 25, majCiel(dt, k) { if (!this.ctx) return; this.ciel -= dt; if (this.lits.champ) this.lits.champ.gain.value = 0.04 + 0.1 * k; if (this.ciel > 0) return; this.ciel = 30 + Math.random() * 50; const r = Math.random();
+    if (r < 0.4) this.dehors("corne", 0.45, 0.8); else if (r < 0.7) this.dehors("puits1", 0.3 + 0.3 * k, 0.6); else this.dehors("lointain", 0.4, 0.8); },
   bip() { this.ton(880, 0.12, "square", 0.1); },
   charge() { if (!this.joue("charge", 0.9)) { this.ton(160, 0.45, "sawtooth", 0.16, 1400); this.ton(320, 0.45, "sine", 0.1, 1800); } },
   laser() { if (this.joue("laser", 1)) return; this.ton(118, 0.8, "square", 0.22, -30); this.ton(236, 0.8, "sawtooth", 0.08, -60); this.bruit(0.8, 3200, 0.25, 0.9); this.bruit(0.25, 300, 0.5, 0.7); }
@@ -830,7 +850,7 @@ function nouveau() {
 }
 
 /* ================= messages ================= */
-function ticket(t) { const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
+function ticket(t) { if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
 
 /* ================= collisions cabine / monstre =================
    méthode du skill physics-tuning : sphères de collision, séparation à chaque pas, test sans affichage qui échoue en cas de traversée.
