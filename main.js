@@ -59,8 +59,8 @@ const EN = {
 /* 29 nov. 2026 (Mauk Tenieb) : anglais par défaut ; la clé de langue est celle de tout Insert Koin (ik.lang), que la mini-barre règle aussi */
 const lireLang = () => { try { return localStorage.getItem("ik.lang") === "fr" ? "fr" : "en"; } catch { return "en"; } };
 let LANG = lireLang();
-/* deux noms, comme l'enseigne d'Insert Koin : Kabine prédomine, KorhoBot vient le brouiller */
-const NOM = (() => { const k = new URLSearchParams(location.search).get("kn"); return k === "KorhoBot" || k === "Kabine" ? k : Math.random() < 0.65 ? "Kabine" : "KorhoBot"; })(); document.title = NOM;
+/* trois noms, comme l'enseigne d'Insert Koin : Kabine prédomine, KorhoBot et BotRhogo viennent le brouiller */
+const NOM = (() => { const k = new URLSearchParams(location.search).get("kn"); if (["Kabine", "KorhoBot", "BotRhogo"].includes(k)) return k; const r = Math.random(); return r < 0.6 ? "Kabine" : r < 0.8 ? "KorhoBot" : "BotRhogo"; })(); document.title = NOM;
 const reEN = new RegExp("(?<![A-Za-zÀ-ÿ])(" + Object.keys(EN).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![A-Za-zÀ-ÿ])", "g");
 const memoL = new Map();
 function L(s) { if (LANG === "fr" || typeof s !== "string" || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return s; let r = memoL.get(s); if (r === undefined) { r = s.replace(reEN, m => EN[m]); if (memoL.size > 3000) memoL.clear(); memoL.set(s, r); } return r; }
