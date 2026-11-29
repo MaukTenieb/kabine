@@ -239,13 +239,13 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   voit.count = nv;
   /* arbres d'alignement : tronc et houppier, 9 à 14 m */
   const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
-  const houp = new THREE.InstancedMesh((() => { /* houppier en lobes : trois masses soudées, bord déchiqueté, plus sombre dessous */ const g = new THREE.IcosahedronGeometry(1, 3), pa = g.attributes.position, v = new THREE.Vector3(), col = [];
+  const houp = new THREE.InstancedMesh((() => { /* houppier en lobes : trois masses soudées, bord déchiqueté, plus sombre dessous */ const g = new THREE.IcosahedronGeometry(1, 2), pa = g.attributes.position, v = new THREE.Vector3(), col = [];
     for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const lobe = 1 + 0.28 * Math.sin(v.x * 4.1 + 1) * Math.sin(v.z * 3.7) + 0.22 * Math.sin(v.y * 5.3 + v.x * 2) + 0.12 * Math.sin(v.x * 13 + v.z * 11 + v.y * 7); v.multiplyScalar(lobe); if (v.y < -0.2) v.y = -0.2 - (v.y + 0.2) * 0.35; pa.setXYZ(i, v.x, v.y, v.z); const k = 0.55 + 0.45 * clamp((v.y + 0.4) / 1.4, 0, 1); col.push(k, k, k); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g.translate(0, 1.1, 0); })(), new THREE.MeshStandardMaterial({ color: 0x2f3a26, roughness: 0.95, vertexColors: true, flatShading: false }), NA);
   let na = 0; for (let tries = 0; na < NA && tries < 4000; tries++) { const gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, x = rnd() < .5 ? gx * 70 + 35 + 12 : along, z = x === along ? gx * 70 + 35 + 12 : along;
     if (false) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
     m.compose(new THREE.Vector3(x, 4.2 * hs, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.3), new THREE.Vector3(3.6 * hs, 3.2 * hs, 3.6 * hs)); houp.setMatrixAt(na++, m); }
-  tronc.count = houp.count = na; houp.castShadow = true; scene.add(tronc, houp);
+  tronc.count = houp.count = na; /* 29 nov. : feuillage hors du calcul d'ombre — 400 houppiers doublaient le coût de la carte d'ombre (mesure : 10 images/s sur Radeon Vega 8) */ scene.add(tronc, houp);
   voit.castShadow = true; scene.add(voit);
   for (const [px, pz] of [[-260, -420], [240, -90]]) { const py = new THREE.Group(); py.position.set(px, 0, pz);
     for (const [ax, az] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 46, 4), mGris); l.position.set(ax * 0.6, 23, az * 0.6); l.rotation.set(az * -0.012, 0, ax * 0.012); py.add(l); }
