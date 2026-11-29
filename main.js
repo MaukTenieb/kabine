@@ -268,7 +268,7 @@ function sortBat(pos, r) { let touche = null; for (const b of batiments) { if (b
     if (d < r) { if (d > 0.01) { pos.x = cx + dx / d * r; pos.z = cz + dz / d * r; } else { pos.x = b.x + (pos.x > b.x ? b.hw + r : -b.hw - r); } touche = b; } } return touche; }
 function majVille() { if (!villesRef || !M) return;
   sortBat(robot.position, 10);
-  if (M.type !== "volant" && M.etat !== "mort") { const b = sortBat(M.pos, 16 * monstre.scale.x); if (b && M.etat === "charge") { effondre(b); M.etat = "recul"; M.t = 5; M.faible = 5; M.vit = 0; ticket("Il charge dans l'immeuble et s'assomme."); } }
+  if (M.type !== "volant" && M.etat !== "mort") { const b = sortBat(M.pos, 16 * monstre.scale.x); if (b && M.etat === "charge") { effondre(b); M.etat = "recul"; M.t = 5; M.faible = 5 * fam().cou; M.vit = 0; ticket("Il charge dans l'immeuble et s'assomme."); } }
 }
 function majRuines(dt) {
   majVille();
@@ -276,7 +276,7 @@ function majRuines(dt) {
     const rp = u.g.position, e = monstre.scale.x;
     if (M && M.etat !== "mort" && M.type !== "volant") { const dx = M.pos.x - rp.x, dz = M.pos.z - rp.z, d = Math.hypot(dx, dz) || 1, lim = u.r * u.k + 14 * e;
       if (d < lim) { M.pos.x = rp.x + dx / d * lim; M.pos.z = rp.z + dz / d * lim;
-        if (M.etat === "charge" && !u.tombe) { u.tombe = true; M.etat = "recul"; M.t = 5; M.faible = 5; M.vit = 0; Son.joue("effondrement", 1); Son.impact(); poussiere(rp); poussiere(new THREE.Vector3(rp.x + 10, 0, rp.z)); seisPic(100); J.secousse += 1.2; ticket("Il charge dans l'immeuble et s'assomme."); } } }
+        if (M.etat === "charge" && !u.tombe) { u.tombe = true; M.etat = "recul"; M.t = 5; M.faible = 5 * fam().cou; M.vit = 0; Son.joue("effondrement", 1); Son.impact(); poussiere(rp); poussiere(new THREE.Vector3(rp.x + 10, 0, rp.z)); seisPic(100); J.secousse += 1.2; ticket("Il charge dans l'immeuble et s'assomme."); } } }
     const dx = robot.position.x - rp.x, dz = robot.position.z - rp.z, d = Math.hypot(dx, dz) || 1, lim = u.r * u.k + 9;
     if (d < lim) { robot.position.x = rp.x + dx / d * lim; robot.position.z = rp.z + dz / d * lim; } }
 }
@@ -589,7 +589,7 @@ function majPouvoirs(dt) { majTraces(dt); majJets(dt); if (!M || M.etat === "mor
       monstre.position.set(M.pos.x, 4 * 28 * monstre.scale.y * s * (1 - s), M.pos.z); monstre.rotation.y = -M.cap + Math.PI; corps.rotation.x = -0.35 + 0.7 * s;
       pattes.forEach((p, i) => { p.hanche.rotation.x = i < 2 ? -0.9 : 0.7; p.genou.rotation.x = i < 2 ? 0.4 : 0.9; });
       if (s >= 1) { M.vol = null; corps.rotation.x = 0; J.secousse += 3; Son.impact(); seisPic(120); poussiere(M.pos); pattes.forEach(p => { const q = new THREE.Vector3(); p.pied.getWorldPosition(q); poussiere(q); });
-        const dc = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z); if (dc < 46 && robot.position.y < 3) { blesser(0.9); J.eq += 0.4 * (Math.random() < .5 ? -1 : 1); } else ticket("Il retombe à côté."); M.etat = "recul"; M.t = 2; M.faible = 2; } } }
+        const dc = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z); if (dc < 46 && robot.position.y < 3) { blesser(0.9); J.eq += 0.4 * (Math.random() < .5 ? -1 : 1); } else ticket("Il retombe à côté."); M.etat = "recul"; M.t = 2; M.faible = 2 * fam().cou; } } }
   /* membres qui repoussent : un gros coup (épée, cou, laser, retombée du saut ; seuil 62, au-dessus du poing amélioré, 61) arrache une patte ; elle repousse en douze secondes */
   if (M.repousse) { const perte = (M.hpAv ?? M.hp) - M.hp;
     if (perte >= 62 && !pattes.some(p => p.coupe) && M.type !== "volant" && Math.random() < 0.6) { const p = pattes[Math.floor(Math.random() * 4)]; p.coupe = 1; const q = new THREE.Vector3(); p.hanche.getWorldPosition(q); poussiere(q); etincelles(q, 8); ticket("Patte arrachée. Elle repousse déjà."); }
@@ -926,6 +926,11 @@ function fissurer() {
 
 /* ================= commandes ================= */
 const peut = () => mode === "combat" && !J.chute && J.arret <= 0;
+/* 29 nov. 2026 — audit : à 62 m, le poing restait hors de portée 70 à 100 % du combat ; 90 m et des approches plus serrées le rendent central */
+const PORTEE_POING = 90;
+/* familles : chaque forme règle vitesse, durée de menace, fenêtre du cou, feintes et dons propres (cou qui repousse, saisie) */
+const FAM = { hydre: { vit: 0.95, menace: 1.25, cou: 1.1, feinte: 0.15, repousse: true }, drake: { vit: 1.3, menace: 0.75, cou: 0.8, feinte: 0.35 }, squelette: { vit: 1.15, menace: 0.9, cou: 0.6, feinte: 0.45 }, brasier: { vit: 1.05, menace: 1, cou: 0.9, feinte: 0.2 }, pustule: { vit: 0.8, menace: 1.35, cou: 1.2, feinte: 0.1 }, regenere: { vit: 1, menace: 1, cou: 1, feinte: 0.25, repousse: true }, orang: { vit: 1.1, menace: 0.8, cou: 0.9, saisie: true }, givre: { vit: 0.85, menace: 1.2, cou: 1.1 }, salamandre: { vit: 1.2, menace: 0.9, cou: 0.8 }, wyrm: { vit: 1.1, menace: 0.8, cou: 0.9 }, griffon: { vit: 1.15, menace: 0.85, cou: 0.9 }, wyverne: { vit: 1, menace: 1, cou: 1 } };
+const fam = () => FAM[M.forme] || { vit: 1, menace: 1, cou: 1, feinte: 0.3 };
 function frapper() {
   if (!peut() || J.frappeT > 0 || J.garde) return;
   J.frappeT = 0.55; J.frappeCote = -J.frappeCote; J.ch = Math.min(100, J.ch + chaud(13)); Son.bruit(0.6, 500, 0.3, 0.7);
@@ -939,12 +944,17 @@ function resoudreFrappe() {
   const angle = Math.acos(clamp(vise.dot(vers), -1, 1)) * 180 / Math.PI;
   const corpsDist = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z);
   Son.coup(); J.secousse += 0.25;
-  const allonge = J.epee > 0 ? 110 : 62;
+  const allonge = J.epee > 0 ? 130 : PORTEE_POING;
   if (dist > allonge) { ticket("Frappe dans le vide : trop loin."); J.eq += 0.2 * (J.ancre ? .3 : 1); return; }
-  let dg = 35 * (J.bras / 100) * (1 + 0.25 * prog.amel.poing);
-  if (angle < 18 && M.faible > 0) { dg *= 16.3; ticket("Impact sur le cou."); M.etat = "recul"; M.t = Math.max(M.t, 0.6); gel = 0.11; J.secousse += 1.4; M.flinch = 1; etincelles(cible); Son.ton(55, 0.9, "square", 0.25, -25); }
+  let dg = 70 * (J.bras / 100) * (1 + 0.25 * prog.amel.poing);
+  if (M.etat === "saisie") { M.t -= 0.9; M.hp -= dg; M.flinch = 1; gel = 0.06; etincelles(cible, 6); ticket("Prise desserrée."); return; }
+  /* pattes : viser bas brise une patte, le monstre boite (vitesse × 0,6) */
+  { const pg = new THREE.Vector3(); let best = 99; pattes.forEach(p => { if (!p.genou.visible) return; p.genou.getWorldPosition(pg); const v = pg.sub(oeilP).normalize(); best = Math.min(best, Math.acos(clamp(vise.dot(v), -1, 1)) * 57.3); });
+    if (best < 12 && !(angle < 18 && M.faible > 0)) { M.pattesPv = (M.pattesPv ?? 700) - dg * 1.7; M.hp -= dg * 0.6; etincelles(cible, 4); gel = 0.05; J.secousse += 0.8; if (M.pattesPv <= 0 && !M.boite) { M.boite = true; Son.cri(); ticket("Patte brisée : il boite."); } else ticket("Impact sur la patte."); return; } }
+  if (angle < 18 && M.faible > 0) { dg *= 5; if (fam().repousse) M.plaie = { dg: dg * 0.5, t: 3 }; ticket("Impact sur le cou."); M.etat = "recul"; M.t = Math.max(M.t, 0.6); gel = 0.11; J.secousse += 1.4; M.flinch = 1; etincelles(cible); Son.ton(55, 0.9, "square", 0.25, -25); }
   else if (angle < 30) { etincelles(cible, 5); ticket("Impact sur le corps."); { const k = 3 / (Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) || 1); M.pos.x += (M.pos.x - robot.position.x) * k; M.pos.z += (M.pos.z - robot.position.z) * k; } }
-  else { ticket("Coup de biais, il glisse sur la peau."); dg *= 0.3; }
+  else { ticket("Coup de biais, il glisse sur la peau."); dg *= 0.4; }
+  if (angle >= 18 || M.faible <= 0) gel = Math.max(gel, 0.05);
   if (J.epee > 0) { dg *= 1.8; etincelles(cible, 12); } else if (angle < 30) { J.coups = (J.coups || 0) + 1; if (J.coups >= 6) { J.epee = 25; J.coups = 0; Son.joue("charge", 1, 0.5); ticket("Lame déployée."); } }
   M.hp -= dg; J.eq += 0.1 * (J.ancre ? .3 : 1);
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
@@ -990,11 +1000,11 @@ function testeLaser(dernier) {
   const cible = new THREE.Vector3(); pointFaible.getWorldPosition(cible); const [a, d] = angleVers(cible);
   const centre = new THREE.Vector3(); corps.getWorldPosition(centre); centre.y += 36 * ech; const [ac, dc] = angleVers(centre);
   let dg = 0;
-  if (d < LASER.portee && a < Math.atan(5 * ech / d) * 57.3 + 1) { dg = M.faible > 0 ? 320 : 120; if (M.faible > 0) { gel = 0.08; M.flinch = 1; } ticket(M.faible > 0 ? "Laser au cou." : "Laser sur la gorge : il encaisse."); }
+  if (d < LASER.portee && a < Math.atan(5 * ech / d) * 57.3 + 1) { dg = M.faible > 0 ? 320 : 120; if (M.plaie) { M.plaie = null; ticket("Plaie cautérisée."); } if (M.faible > 0) { gel = 0.08; M.flinch = 1; } ticket(M.faible > 0 ? "Laser au cou." : "Laser sur la gorge : il encaisse."); }
   else if (dc < LASER.portee && ac < Math.atan(16 * ech / dc) * 57.3) { dg = 60; cible.copy(centre); ticket("Laser sur le corps."); }
   if (!dg) { if (dernier) ticket(d > LASER.portee ? "Le faisceau se perd." : "Le faisceau le manque."); return false; }
   laserA.copy(cible); etincelles(cible, 12); M.hp -= dg;
-  if (M.type === "volant" && M.etat === "rode" && a < 14) { M.etat = "recul"; M.t = 4; M.faible = 4; ticket("Touché en vol : il tombe, sonné."); }
+  if (M.type === "volant" && M.etat === "rode" && a < 14) { M.etat = "recul"; M.t = 4; M.faible = 4 * fam().cou; ticket("Touché en vol : il tombe, sonné."); }
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
   return true;
@@ -1143,7 +1153,7 @@ function majRobot(dt) {
 }
 function blesser(f) {
   if (robot.position.y > 6) { ticket("En l'air : le coup passe sous toi."); return; }
-  let dg = (14 + 4 * (nuitN - 1)) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
+  let dg = (18 + 5 * (nuitN - 1)) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
   J.structure -= dg; const zone = J.garde ? "bras" : ["cabine", "bras", "jambes", "structure"][Math.floor(Math.random() * 4)];
   if (zone !== "structure") J[zone] = Math.max(0, J[zone] - dg * 1.5);
   J.eq += (0.45 + dg / 40) * (J.ancre ? 0.3 : 1) * (Math.random() < .5 ? -1 : 1);
@@ -1182,7 +1192,8 @@ function majMonstre(dt) {
   tetM.getWorldPosition(posTete); const dTete = Math.hypot(posTete.x - robot.position.x, posTete.z - robot.position.z);
   const versJ = new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z), dist = versJ.length(); versJ.normalize();
   const capVers = Math.atan2(versJ.x, -versJ.z);
-  const rapide = (M.phase === 3 ? 1.35 : 1) * (1 + (nuitN - 1) * 0.15);
+  const rapide = (M.phase === 3 ? 1.35 : 1) * (1 + (nuitN - 1) * 0.15) * fam().vit;
+  if (M.plaie) { M.plaie.t -= dt; if (M.plaie.t <= 0) { M.hp = Math.min(M.hpMax, M.hp + M.plaie.dg); M.plaie = null; ticket("Le cou repousse. Laser pour cautériser."); } }
   M.t -= dt; M.faible = Math.max(0, M.faible - dt); if (M.queueT) M.queueT = Math.max(0, M.queueT - dt);
   let cible = capVers, vit = 0;
   if (M.type === "volant" && M.etat !== "mort") {
@@ -1192,7 +1203,7 @@ function majMonstre(dt) {
       case "rode": M.ang += dt * 0.35 * rapide; M.alt = lerp(M.alt, 90, dt);
         { const tx = robot.position.x + Math.cos(M.ang) * 220, tz = robot.position.z + Math.sin(M.ang) * 220; M.pos.x = lerp(M.pos.x, tx, dt * 0.8); M.pos.z = lerp(M.pos.z, tz, dt * 0.8); }
         M.cap = capVers + Math.PI / 2; ailesBat(true);
-        if (M.t <= 0) { M.etat = "menace"; M.t = 1.5 / rapide; Son.cri(); ticket("Il replie les ailes : il pique."); }
+        if (M.t <= 0) { M.etat = "menace"; M.t = 1.5 / rapide * fam().menace; Son.cri(); ticket("Il replie les ailes : il pique."); }
         break;
       case "menace": M.alt = lerp(M.alt, 110, dt * 2); M.cap = capVers; ailesBat(false);
         if (M.t <= 0) { M.etat = "charge"; M.toucheFait = false; M.chargeDir.copy(versJ); M.t = 6; }
@@ -1202,7 +1213,7 @@ function majMonstre(dt) {
         if (!M.toucheFait && dTete < 26) { const lat = Math.abs(new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z).cross(M.chargeDir).y); M.toucheFait = true;
           if (lat < 24) blesser(0.9); else ticket("Ses serres frôlent la vitre."); }
         const le = (robot.position.x - M.pos.x) * M.chargeDir.x + (robot.position.z - M.pos.z) * M.chargeDir.z;
-        if (le < -22 || M.t <= 0) { M.etat = "recul"; M.t = 4.5; M.faible = 4.5; ticket("Il se pose, sonné, le cou à découvert."); } }
+        if (le < -22 || M.t <= 0) { M.etat = "recul"; M.t = 4.5; M.faible = 4.5 * fam().cou; ticket("Il se pose, sonné, le cou à découvert."); } }
         break;
       case "recul": M.alt = lerp(M.alt, 0, dt * 3); if (dTete > 40) { M.pos.x += versJ.x * 8 * dt; M.pos.z += versJ.z * 8 * dt; } M.cap += clamp(wrapA(capVers - M.cap), -dt, dt); ailes.children.forEach(g => { g.rotation.z = g.userData.sx * 0.35; g.rotation.y = g.userData.sx * 0.6; });
         if (M.t <= 0) { M.etat = "rode"; M.t = 4 + Math.random() * 2; M.ang = Math.atan2(M.pos.z - robot.position.z, M.pos.x - robot.position.x); }
@@ -1221,7 +1232,7 @@ function majMonstre(dt) {
       case "rode": M.ang += dt * 0.5 * rapide;
         { const tx = robot.position.x + Math.cos(M.ang) * 150, tz = robot.position.z + Math.sin(M.ang) * 150; M.pos.x = lerp(M.pos.x, tx, dt * 0.9); M.pos.z = lerp(M.pos.z, tz, dt * 0.9); }
         M.cap = capVers; M.sillage = (M.sillage || 0) - dt; if (M.sillage <= 0) { M.sillage = 0.35; poussiere(M.pos); }
-        if (M.t <= 0) { M.etat = "menace"; M.t = 1.7 / rapide; M.chargeDir.copy(versJ); Son.cri(); ticket("Le sol bouillonne devant toi."); }
+        if (M.t <= 0) { M.etat = "menace"; M.t = 1.7 / rapide * fam().menace; M.chargeDir.copy(versJ); Son.cri(); ticket("Le sol bouillonne devant toi."); }
         break;
       case "menace": if (M.t > 0.5) { M.cap = capVers; M.chargeDir.copy(versJ); } else if (!M.fige) { M.fige = true; ticket("Le bouillonnement s'arrête."); }
         if (dist > 115 && M.t > 0.5) { M.pos.x += versJ.x * 70 * dt; M.pos.z += versJ.z * 70 * dt; }
@@ -1231,7 +1242,7 @@ function majMonstre(dt) {
       case "charge": { const v = Math.min(22, 18 * rapide); M.pos.x += M.chargeDir.x * v * dt; M.pos.z += M.chargeDir.z * v * dt; M.cap = Math.atan2(M.chargeDir.x, -M.chargeDir.z);
         if (!M.toucheFait && dTete < 24) { const lat = Math.abs(new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z).cross(M.chargeDir).y); M.toucheFait = true;
           if (lat < 18) { blesser(0.9); M.t = 0; } else ticket("La mâchoire claque à côté de la vitre."); }
-        if (M.t <= 0) { M.etat = "recul"; M.t = 5; M.faible = 5; ticket("Il reste échoué, le cou à découvert."); } }
+        if (M.t <= 0) { M.etat = "recul"; M.t = 5; M.faible = 5 * fam().cou; ticket("Il reste échoué, le cou à découvert."); } }
         break;
       case "recul": if (dTete > 40) { M.pos.x += versJ.x * 6 * dt; M.pos.z += versJ.z * 6 * dt; } M.cap += clamp(wrapA(capVers - M.cap), -dt, dt);
         if (M.t <= 0) { M.etat = "rode"; M.t = 3.5 + Math.random() * 2; M.ang = Math.atan2(M.pos.z - robot.position.z, M.pos.x - robot.position.x); ticket("Il replonge."); }
@@ -1248,16 +1259,20 @@ function majMonstre(dt) {
   }
   if (M.type === "colosse" && M.etat !== "mort") {
     switch (M.etat) {
-      case "rode": vit = dTete > 75 ? 6 : 0; cible = capVers;
-        if (M.t <= 0 && dTete < 120) { M.etat = "menace"; M.t = 3.2 / rapide; Son.cri(); ticket("Il se cabre. Recule."); }
+      case "rode": vit = dTete > 150 ? 12 : dTete > 50 ? 7 : 0; cible = capVers;
+        if (M.t <= 0 && dTete < 120) { M.etat = "menace"; M.t = 3.2 / rapide * fam().menace; Son.cri(); ticket("Il se cabre. Recule."); }
         break;
       case "menace": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, -0.45, dt * 2);
         if (M.t <= 0) { M.etat = "frappe"; M.t = 0.35; }
         break;
       case "frappe": vit = 0; corps.rotation.x = lerp(corps.rotation.x, 0.25, dt * 12);
         if (M.t <= 0) { const dc = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z); J.secousse += 3; Son.impact(); seisPic(110); poussiere(M.pos); poussiere(posTete);
-          if (dc < 105) blesser(1.4); else ticket("L'onde de choc s'éteint devant toi.");
-          M.etat = "recul"; M.t = 4.5; M.faible = 4.5; ticket("Le cou s'abaisse, à découvert."); }
+          if (fam().saisie && dTete < 80) { M.etat = "saisie"; M.t = 3.2; M.saisieDg = 0; Son.joue("metal" + (Math.random() * 4 | 0), 1); ticket("Il agrippe la cabine. Frappe pour te dégager."); break; }
+          if (dTete < 80 || dc < 105) blesser(0.65); else ticket("L'onde de choc s'éteint devant toi.");
+          M.etat = "recul"; M.t = 4.5; M.faible = 4.5 * fam().cou; ticket("Le cou s'abaisse, à découvert."); }
+        break;
+      case "saisie": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, 0.4, dt * 4); J.secousse += dt * 5; M.saisieDg += dt; if (M.saisieDg > 0.8) { M.saisieDg = 0; blesser(0.15); }
+        if (M.t <= 0) { M.etat = "recul"; M.t = 4.5; M.faible = 4.5 * fam().cou; ticket("Il lâche prise, le cou à découvert."); }
         break;
       case "recul": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, 0.18, dt * 2);
         if (M.t <= 0) { M.etat = "rode"; M.t = 3 + Math.random() * 2; }
@@ -1265,16 +1280,16 @@ function majMonstre(dt) {
     }
   } else switch (M.etat) {
     case "rode": {
-      const tang = capVers + Math.PI / 2; vit = dTete < 130 ? 9 : 6;
-      cible = dTete > 230 ? capVers : dTete < 130 ? capVers + Math.PI : tang;
+      const tang = capVers + Math.PI / 2; vit = dTete < 95 ? 9 : 6;
+      cible = dTete > 170 ? capVers : dTete < 95 ? capVers + Math.PI : tang;
       /* coup de queue : le joueur qui le contourne et s'approche par le flanc ou l'arrière se fait balayer */
       { const face = Math.abs(wrapA(capVers - M.cap)); if (face > 2.3 && dist < 72 && M.t > 0.4 && !M.queueT) { M.etat = "queue"; M.t = 0.95; M.queueT = 14; Son.joue("tonnerre1", 0.6, 1.4); ticket("La queue se dresse : recule."); break; } }
-      if (M.t <= 0 && dTete > 70) { M.etat = "menace"; M.t = 2.6 / rapide; M.feinte = nuitN > 1 && Math.random() < 0.3; Son.cri(); ticket("Il se ramasse. Charge imminente."); }
+      if (M.t <= 0 && dTete > 70) { M.etat = "menace"; M.t = 2.6 / rapide * fam().menace; M.feinte = Math.random() < (fam().feinte ?? 0.3) * (nuitN > 1 ? 1 : 0.6); Son.cri(); ticket("Il se ramasse. Charge imminente."); }
       break; }
     case "queue": vit = 0; cible = M.cap;
       queue.forEach((g, i) => g.rotation.y = Math.sin((0.95 - M.t) * 9) * 0.5 * (i + 1) / 3);
       if (M.t <= 0) { const face = Math.abs(wrapA(capVers - M.cap)); if (dist < 80 && face > 1.9) { blesser(0.6); J.eq += 0.35 * (Math.random() < .5 ? -1 : 1); ticket("Coup de queue."); } else ticket("La queue balaie le vide.");
-        M.etat = "recul"; M.t = 2.6; M.faible = 2.6; ticket("Il se retourne, le cou offert."); }
+        M.etat = "recul"; M.t = 2.6; M.faible = 2.6 * fam().cou; ticket("Il se retourne, le cou offert."); }
       break;
     case "menace": vit = 0; cible = capVers;
       /* feinte : à partir de la nuit 2, une menace sur trois avorte, puis repart aussitôt — esquiver trop tôt se paie */
@@ -1284,13 +1299,13 @@ function majMonstre(dt) {
     case "charge": vit = Math.min(22, 18 * rapide); if (nuitN > 1 && !M.toucheFait) { M.chargeDir.lerp(versJ, 1 - Math.exp(-0.12 * (nuitN - 1) * dt)).normalize(); } cible = Math.atan2(M.chargeDir.x, -M.chargeDir.z);
       if (!M.toucheFait && dTete < 22) {
         const lat = Math.abs(new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z).cross(M.chargeDir).y);
-        M.toucheFait = true; if (lat < (M.type === "colonie" ? 17 : 26)) { blesser(M.type === "colonie" ? 0.45 : 1); M.etat = "recul"; M.t = 2.2; M.faible = 1.4; M.vit = 0; } else ticket("La charge te frôle.");
+        M.toucheFait = true; if (lat < (M.type === "colonie" ? 17 : 26)) { blesser(M.type === "colonie" ? 0.45 : 1); M.etat = "recul"; M.t = 2.2; M.faible = 1.4 * fam().cou; M.vit = 0; } else ticket("La charge te frôle.");
       }
       { const le = (robot.position.x - M.pos.x) * M.chargeDir.x + (robot.position.z - M.pos.z) * M.chargeDir.z;
-        if (M.t <= 0 || (M.toucheFait && le < -4)) { M.etat = "recul"; M.t = 6; M.faible = 6; ticket("Il s'arrête, essoufflé, le cou à découvert."); } }
+        if (M.t <= 0 || (M.toucheFait && le < -4)) { M.etat = "recul"; M.t = 6; M.faible = 6 * fam().cou; ticket("Il s'arrête, essoufflé, le cou à découvert."); } }
       break;
     case "recul": vit = dTete > 30 ? 6 : 0; cible = capVers;
-      if (M.t <= 0) { M.etat = "rode"; M.t = 2.5 + Math.random() * 2.5; }
+      if (M.t <= 0) { M.etat = "rode"; M.t = 1.6 + Math.random() * 2; }
       break;
     case "mort": vit = 0; monstre.position.y = lerp(monstre.position.y, 0, dt * 2); corps.rotation.z = lerp(corps.rotation.z, 1.3, dt); corps.position.y = lerp(corps.position.y, -14, dt);
       if (M.t <= 0 && mode === "combat") fin(true);
@@ -1298,6 +1313,7 @@ function majMonstre(dt) {
   }
   M.cap += clamp(wrapA(cible - M.cap), -1.2 * dt, 1.2 * dt);
   if (M.etat === "charge") M.cap = cible;
+  if (M.boite) vit *= 0.6;
   M.vit = lerp(M.vit, vit, 1 - Math.exp(-0.6 * dt));
   M.pos.x += Math.sin(M.cap) * M.vit * dt; M.pos.z += -Math.cos(M.cap) * M.vit * dt;
   if (dTete < 12 && (M.etat !== "charge" || M.toucheFait)) { M.pos.x -= versJ.x * (12 - dTete); M.pos.z -= versJ.z * (12 - dTete); }
@@ -1375,7 +1391,7 @@ function dessineTdb() {
     tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
     for (let i = 0; i < 36; i++) { const an = i * Math.PI / 18; tg.beginPath(); tg.moveTo(cx + Math.sin(an) * R, cy - Math.cos(an) * R); tg.lineTo(cx + Math.sin(an) * (R - (i % 9 ? 7 : 16)), cy - Math.cos(an) * (R - (i % 9 ? 7 : 16))); tg.stroke(); }
     tg.fillStyle = AV.b; tg.beginPath(); tg.moveTo(cx, cy - 16); tg.lineTo(cx - 9, cy + 10); tg.lineTo(cx + 9, cy + 10); tg.fill();
-    const coul = d < 60 ? AV.r : d < LASER.portee ? AV.a : AV.c; tg.fillStyle = coul; tg.beginPath(); tg.arc(cx + Math.sin(rel) * (R - 4), cy - Math.cos(rel) * (R - 4), 12, 0, 7); tg.fill();
+    const coul = d < PORTEE_POING ? AV.r : d < LASER.portee ? AV.a : AV.c; tg.fillStyle = coul; tg.beginPath(); tg.arc(cx + Math.sin(rel) * (R - 4), cy - Math.cos(rel) * (R - 4), 12, 0, 7); tg.fill();
     police(46, true); tg.fillStyle = coul; tg.textAlign = "center"; tg.fillText(d + " m", cx, 278); tg.textAlign = "left";
     for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.b; tg.fillRect(1290 + i * 12, 296, 6, 12); } }
   /* 5. sismographe : trace verte sur grille */
@@ -1401,7 +1417,7 @@ function dessineTdb() {
 const hud = $("hud");
 function majHud() { if (!hud || !M) return; const d = Math.round(Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z)), pret = J.laserT <= 0 && J.laserC <= 0;
   const pi = d => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${pi('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>')}${d}</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${pi('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>')}${Math.round(J.ch)}</span><span class="${pret ? "" : "e"}">${pi('<circle cx="5" cy="12" r="2.5"/><path d="M8 12h13M17 8l4 4-4 4"/>')}</span><span class="${J.eau ? "" : "r"}">${pi('<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>')}${J.eau}</span><span class="${J.mis ? "" : "e"}">${pi('<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>')}${J.mis ? J.mis : Math.ceil(J.misT) + "s"}</span>${J.epee > 0 ? `<span class="a">${pi('<path d="M14 3l7 0 0 7-10 10-4-4zM4 20l3-3"/>')}${Math.ceil(J.epee)}s</span>` : J.coups ? `<span class="e">${pi('<rect x="6" y="9" width="12" height="9" rx="3"/>')}${J.coups}/6</span>` : ""}${M.faible > 0 ? `<span class="r">${pi('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>')}</span>` : ""}`; }
+  hud.innerHTML = `<span class="${d < PORTEE_POING ? "r" : ""}">${pi('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>')}${d}</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${pi('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>')}${Math.round(J.ch)}</span><span class="${pret ? "" : "e"}">${pi('<circle cx="5" cy="12" r="2.5"/><path d="M8 12h13M17 8l4 4-4 4"/>')}</span><span class="${J.eau ? "" : "r"}">${pi('<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>')}${J.eau}</span><span class="${J.mis ? "" : "e"}">${pi('<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>')}${J.mis ? J.mis : Math.ceil(J.misT) + "s"}</span>${J.epee > 0 ? `<span class="a">${pi('<path d="M14 3l7 0 0 7-10 10-4-4zM4 20l3-3"/>')}${Math.ceil(J.epee)}s</span>` : J.coups ? `<span class="e">${pi('<rect x="6" y="9" width="12" height="9" rx="3"/>')}${J.coups}/6</span>` : ""}${M.faible > 0 ? `<span class="r">${pi('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>')}</span>` : ""}`; }
 
 /* ================= météo réelle (hors page hébergée) ================= */
 let meteoTxt = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop().replace(/_/g, " ");
@@ -1421,7 +1437,7 @@ function tenir(bt, fait) {
   ["pointerup", "pointerleave", "pointercancel"].forEach(ev => bt.addEventListener(ev, () => { cancelAnimationFrame(raf); barre.style.width = "0"; }));
   tenirClavier = [() => { if (!raf || barre.style.width === "0px" || barre.style.width === "0") { Son.init(); t0 = performance.now(); pas(); } }, () => { cancelAnimationFrame(raf); raf = 0; barre.style.width = "0"; }];
 }
-function demarrer() { Son.ton(60, 2, "sawtooth", 0.3, 60); nouveau(); mode = "combat"; ecran.hidden = true; if (!tactile) canvas.requestPointerLock?.(); }
+function demarrer() { Son.ton(60, 2, "sawtooth", 0.3, 60); nouveau(); mode = "combat"; ecran.hidden = true; if (!tactile) try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {} }
 /* le catalogue affiche les noms du Lore (Offspring, « Deus Ex Maukie-na »), valables pour toutes les langues */
 let LORE = {}; const IDS_LORE = ["lutteur", "colosse", "volant", "amphibie", "colonie", "hydre", "drake", "orang", "griffon", "wyverne", "wyrm", "squelette", "brasier", "pustule", "regenere", "salamandre", "givre"];
 /* 29 nov. 2026 (Mauk Tenieb) : à chaque passage au catalogue, les noms du Lore se redistribuent au hasard entre les formes */
