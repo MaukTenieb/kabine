@@ -309,6 +309,9 @@ for (const sx of [-1, 1]) {
   for (let i = 0; i < 4; i++) { const doigt = new THREE.Mesh(boiteUV(0.85, 1.15, 2.4), matSombre); doigt.position.set(-1.45 + i * 0.97, 0.55, -19.2); doigt.rotation.x = -0.35; g.add(doigt);
     const art = new THREE.Mesh(boiteUV(0.9, 0.5, 0.7), matAlu); art.position.set(-1.45 + i * 0.97, 1.15, -18.4); g.add(art); }
   const pouce = new THREE.Mesh(boiteUV(0.9, 1.0, 2.0), matSombre); pouce.position.set(-sx * 2.2, -0.4, -17.6); pouce.rotation.y = sx * 0.5; g.add(pouce);
+  { const f = new THREE.Shape(); f.moveTo(-1.3, 0); f.lineTo(1.3, 0); f.lineTo(1.1, 30); f.lineTo(0, 34); f.lineTo(-1.1, 30); f.lineTo(-1.3, 0);
+    const gl = new THREE.ExtrudeGeometry(f, { depth: 0.35, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 1 }); gl.translate(0, 0, -0.17); gl.rotateX(-Math.PI / 2);
+    const lame = new THREE.Mesh(gl, new THREE.MeshStandardMaterial({ color: 0xc9ccd0, metalness: 1, roughness: 0.22 })); lame.rotation.z = Math.PI / 2; lame.position.set(0, 2.4, -6); lame.scale.z = 0.001; lame.visible = false; g.add(lame); g.lame = lame; }
   g.scale.setScalar(1.2); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   { const ep = new THREE.Group(); ep.position.set(sx * 8.6, -7.5, 1.8); tete.add(ep);
     const pau = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), matTole); pau.scale.set(1, 0.8, 1.1); pau.position.y = 0.8; ep.add(pau);
@@ -590,11 +593,13 @@ function resoudreFrappe() {
   const angle = Math.acos(clamp(vise.dot(vers), -1, 1)) * 180 / Math.PI;
   const corpsDist = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z);
   Son.coup(); J.secousse += 0.25;
-  if (dist > 62) { ticket("Frappe dans le vide : trop loin."); J.eq += 0.2 * (J.ancre ? .3 : 1); return; }
+  const allonge = J.epee > 0 ? 110 : 62;
+  if (dist > allonge) { ticket("Frappe dans le vide : trop loin."); J.eq += 0.2 * (J.ancre ? .3 : 1); return; }
   let dg = 35 * (J.bras / 100) * (1 + 0.25 * prog.amel.poing);
   if (angle < 18 && M.faible > 0) { dg *= 16.3; ticket("Impact sur le cou."); M.etat = "recul"; M.t = Math.max(M.t, 0.6); gel = 0.11; J.secousse += 1.4; M.flinch = 1; etincelles(cible); Son.ton(55, 0.9, "square", 0.25, -25); }
   else if (angle < 30) { etincelles(cible, 5); ticket("Impact sur le corps."); { const k = 3 / (Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) || 1); M.pos.x += (M.pos.x - robot.position.x) * k; M.pos.z += (M.pos.z - robot.position.z) * k; } }
   else { ticket("Coup de biais, il glisse sur la peau."); dg *= 0.3; }
+  if (J.epee > 0) { dg *= 1.8; etincelles(cible, 12); } else if (angle < 30) { J.coups = (J.coups || 0) + 1; if (J.coups >= 6) { J.epee = 25; J.coups = 0; Son.joue("charge", 1, 0.5); ticket("Lame déployée."); } }
   M.hp -= dg; J.eq += 0.1 * (J.ancre ? .3 : 1);
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket({ lutteur: "Le lutteur", colosse: "Le colosse", volant: "Le volant", amphibie: "L'amphibie", colonie: "La reine" }[M.type] + " s'effondre."); }
@@ -669,6 +674,7 @@ function majMissiles(dt) {
       if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket("Il s'effondre sous les missiles."); } } }
 }
 function majLaser(dt) {
+  if (J.epee > 0) { J.epee -= dt; if (J.epee <= 0) { J.epee = 0; ticket("Lame repliée."); } }
   if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="laser"]')?.classList.remove("vide"); } }
   if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="laser"]')?.classList.add("vide"); } }
   if (J.laserR > 0) { J.laserR -= dt; if (!J.laserTouche) J.laserTouche = testeLaser(J.laserR <= 0); }
@@ -1012,7 +1018,7 @@ function dessineTdb() {
 }
 const hud = $("hud");
 function majHud() { if (!hud || !M) return; const d = Math.round(Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z)), pret = J.laserT <= 0 && J.laserC <= 0;
-  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${d} m</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${Math.round(J.ch)}°</span><span class="${pret ? "" : "e"}">▸ laser</span><span class="${J.eau ? "" : "r"}">${J.eau} eau</span><span class="${J.mis ? "" : "e"}">${J.mis ? J.mis + " mis" : Math.ceil(J.misT) + " s"}</span>${M.faible > 0 ? '<span class="r">cou</span>' : ""}`; }
+  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${d} m</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${Math.round(J.ch)}°</span><span class="${pret ? "" : "e"}">▸ laser</span><span class="${J.eau ? "" : "r"}">${J.eau} eau</span><span class="${J.mis ? "" : "e"}">${J.mis ? J.mis + " mis" : Math.ceil(J.misT) + " s"}</span>${J.epee > 0 ? `<span class="a">lame ${Math.ceil(J.epee)} s</span>` : J.coups ? `<span class="e">${J.coups}/6</span>` : ""}${M.faible > 0 ? '<span class="r">cou</span>' : ""}`; }
 
 /* ================= météo réelle (hors page hébergée) ================= */
 let meteoTxt = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop().replace(/_/g, " ");
@@ -1103,6 +1109,7 @@ function boucle(t) {
       const yaw = Math.atan2(-cibleB.x, -cibleB.z), pitch = Math.atan2(cibleB.y, Math.hypot(cibleB.x, cibleB.z));
       { const E = epaules[u.k], S = E.ep.position, C = b.position, dir = C.clone().sub(S), L = dir.length(), qd = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
         for (const [m, off, sc] of [[E.haut, 0, 1], [E.verin, 1.6, 0.92], [E.frette, 0, 0]]) { m.quaternion.copy(qd); m.position.copy(S).addScaledVector(dir, 0.5); if (off) m.position.x += -u.sx * off; m.scale.set(1, sc ? L * sc : 1.2, 1); } }
+      { const l = b.lame, cible = J.epee > 0 ? 1 : 0; l.scale.z = lerp(l.scale.z, cible + 0.001, 1 - Math.exp(-6 * dtr)); l.visible = l.scale.z > 0.01; }
       b.rotation.order = "YXZ"; b.rotation.y = lerp(-u.sx * u.garde * 0.6, yaw, u.ext); b.rotation.x = lerp(u.garde * 0.5, pitch, u.ext); });
     mancheG.rotation.x = keys.w ? -0.35 : keys.s ? 0.3 : 0; mancheG.rotation.z = keys.q ? 0.3 : keys.d ? -0.3 : 0;
     mancheD.rotation.x = J.frappeT > 0 ? -0.5 : J.garde ? 0.35 : 0;
