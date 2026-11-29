@@ -4,8 +4,7 @@ A KorhoBot game. Un jeu KorhoBot.
 
 Kabine also goes by KorhoBot and BotRhogo: the title shifts from one name to another.
 
-- Play / Jouer : https://mauktenieb.github.io/kabine/
-- Same game, three addresses: https://mauktenieb.github.io/insertkoin/kabine/ · https://mauktenieb.github.io/insertkoin/korhobot/ · https://mauktenieb.github.io/insertkoin/botrhogo/
+- Same game, three addresses: https://mauktenieb.github.io/kabine/ · https://mauktenieb.github.io/korhobot/ · https://mauktenieb.github.io/botrhogo/
 - In Insert Koin, the arcade cabinet of the SkopoRhogo room runs it for one Koin per credit.
 
 ## English
