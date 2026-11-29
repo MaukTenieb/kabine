@@ -1,0 +1,5 @@
+Écran de chargement de Kabine
+robot.webp      img/robot.jpg agrandie ×2 par Real-ESRGAN x2plus (poids publiés par xinntao, BSD-3), calcul local
+spectre.webp    img/robot.jpg passée dans Kamera (Insert Koin, fotofauna.html) : decim8 · NTSC 59.94
+argentique.webp img/robot.jpg passée dans Kamera : film Kodak Tri-X 400
+masque.png      R : fenêtres et lampes ; V : ciel et fumée — calculés depuis l'image (couleur, luminance, composantes connexes)

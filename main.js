@@ -597,7 +597,7 @@ function majPouvoirs(dt) { majTraces(dt); majJets(dt); if (!M || M.etat === "mor
     if (pattes.some(p => p.coupe)) M.vit *= Math.pow(0.5, dt); }
   M.hpAv = M.hp; }
 /* saut du robot : 1,6 s en l'air, 18 m de haut ; à la retombée, écrase un monstre proche */
-function sauter() { if (!peut() || J.sautT > 0 || J.sautCd > 0 || J.ancre) return; J.sautT = 1.6; J.sautCd = 5; J.ch = Math.min(100, J.ch + 12); J.secousse += 1.2; Son.pas(); }
+function sauter() { if (!peut() || J.sautT > 0 || J.sautCd > 0 || J.ancre) return; J.sautT = 1.6; J.sautCd = 5; J.ch = Math.min(100, J.ch + 12); J.secousse += 1.2; Son.pas(); Son.joue("machine", 0.5, 1.3); }
 function majSaut(dt) { J.sautCd = Math.max(0, (J.sautCd || 0) - dt); J.gelR = Math.max(0, (J.gelR || 0) - dt);
   if (!(J.sautT > 0)) return; J.sautT -= dt; const s = clamp(1 - J.sautT / 1.6, 0, 1); robot.position.y = 72 * s * (1 - s);
   if (keys.w) robot.position.addScaledVector(avant(), 9 * dt);
