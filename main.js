@@ -189,7 +189,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   /* façades à l'échelle réelle : un panneau d'image = 36 m de large sur 40 m de haut, quelle que soit la taille de l'immeuble */
   mat.onBeforeCompile = sh => {
     sh.vertexShader = "attribute vec2 aVar;\nvarying float vHaut, vToit; varying vec2 vCase;\n" + sh.vertexShader; sh.fragmentShader = "varying float vHaut, vToit; varying vec2 vCase;\n" + sh.fragmentShader;
-    const atlas = m => `vec2 uA = (fract(vMapUv) * 0.994 + 0.003 + vCase) * 0.5; vec4 ${m} = textureGrad(map, uA, dFdx(vMapUv) * 0.5, dFdy(vMapUv) * 0.5);`;
+    const atlas = m => `vec2 uA_${m} = (fract(vMapUv) * 0.994 + 0.003 + vCase) * 0.5; vec4 ${m} = textureGrad(map, uA_${m}, dFdx(vMapUv) * 0.5, dFdy(vMapUv) * 0.5);`;
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", atlas("sampledDiffuseColor") + " diffuseColor *= sampledDiffuseColor;\n#include <map_fragment>").replace("#include <map_fragment>", "").replace("#include <emissivemap_fragment>", "#ifdef USE_EMISSIVEMAP\n" + atlas("emC") + " totalEmissiveRadiance *= emC.rgb;\n#endif");
     /* crasse au pied des immeubles, toits en bitume sombre */
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 16.0, vHaut)) * (vToit > 0.5 ? 0.32 : 1.0);");
@@ -817,6 +817,49 @@ function prepareHydre() { if (tetesHydre.length) return;
     const fin = courbe.getPointAt(1), dir = courbe.getTangentAt(1), h = new THREE.Group(); morceaux.forEach(m => h.add(m.clone()));
     h.scale.setScalar(0.42); h.position.copy(fin).addScaledVector(dir, 2); h.lookAt(h.position.clone().add(dir)); g.add(h);
     g.position.set(cote * (4 + rang * 2.2), 40, 16 - rang * 5); g.rotation.z = -cote * 0.1 * rang; corps.add(g); tetesHydre.push(g); } }
+/* modèles sculptés (Hunyuan3D 2.1, d'après les planches lutteur, colosse, hydre) : maillage unique, lié à l'ossature procédurale
+   — chaque os du modèle suit une articulation existante (tronc, cou, tête, mâchoire, cinq vertèbres de queue, hanches, genoux) ; poids par distance aux segments */
+const MODELES = { lutteur: "modeles/lutteur.bin", colosse: "modeles/colosse.bin", hydre: "modeles/hydre.bin" }, MOD = {}, HANCHES0 = pattes.map(p => p.hanche.position.clone()), COU0 = cou.position.clone();
+let modeleVu = null, cachesM = [];
+async function chargeModele(id) { const b = await fetch(MODELES[id]).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); const h = new DataView(b), nv = h.getUint32(0, true), ni = h.getUint32(4, true);
+  const lo = [0, 1, 2].map(i => h.getFloat32(8 + i * 4, true)), k = [0, 1, 2].map(i => h.getFloat32(20 + i * 4, true)), q = new Uint16Array(b.slice(32, 32 + nv * 6)), pos = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i++) pos[i] = lo[i % 3] + q[i] * k[i % 3];
+  const idx = nv < 65536 ? new Uint16Array(b.slice(32 + nv * 6, 32 + nv * 6 + ni * 2)) : new Uint32Array(b.slice(32 + nv * 6, 32 + nv * 6 + ni * 4));
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+  /* UV en projection par face dominante : la peau se répète tous les 18 m, sans étirement */
+  const nr = g.attributes.normal, uv = new Float32Array(nv * 2), E = 1 / 18; for (let i = 0; i < nv; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2], ax = Math.abs(nr.getX(i)), ay = Math.abs(nr.getY(i)), az = Math.abs(nr.getZ(i));
+    if (ax >= ay && ax >= az) { uv[i * 2] = z * E; uv[i * 2 + 1] = y * E; } else if (ay >= az) { uv[i * 2] = x * E; uv[i * 2 + 1] = z * E; } else { uv[i * 2] = x * E; uv[i * 2 + 1] = y * E; } }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  /* hanches recalées sur les pieds du modèle ; cou recalé à la hauteur de la nuque */
+  const H = lo[1] + 65535 * k[1], bas = [[], [], [], []], nuque = []; for (let i = 0; i < nv; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (y < H * 0.12) bas[(x < 0 ? 0 : 1) + (z > -2 ? 0 : 2)].push([x, z]); if (z > 22 && z < 32 && Math.abs(x) < 8) nuque.push(y); }
+  const hanches = bas.map((l, j) => l.length ? [l.reduce((a, v) => a + v[0], 0) / l.length, l.reduce((a, v) => a + v[1], 0) / l.length] : [HANCHES0[j].x, HANCHES0[j].z]);
+  const ordre = [0, 1, 2, 3].map(j => { const p0 = HANCHES0[j]; return (p0.x < 0 ? 0 : 1) + (p0.z > 0 ? 0 : 2); });
+  MOD[id] = { g, hanches: ordre.map(o => hanches[o]), couY: nuque.length ? nuque.reduce((a, v) => a + v, 0) / nuque.length + 4 : COU0.y };
+  if (M && (M.forme === id) && !modeleVu) modeleSculpte(id); }
+function poseModele(m) { pattes.forEach((p, j) => p.hanche.position.set(m ? m.hanches[j][0] : HANCHES0[j].x, HANCHES0[j].y, m ? m.hanches[j][1] : HANCHES0[j].z)); cou.position.y = m ? m.couY : COU0.y; }
+function lieModele(id) { const m = MOD[id]; if (m.mesh) return m.mesh;
+  const art = [corps, cou, tetM, machoire, ...queue, ...pattes.map(p => p.hanche), ...pattes.map(p => p.genou)], rot = art.map(a => a.rotation.clone()), q0 = corps.quaternion.clone();
+  art.forEach(a => a.rotation.set(0, 0, 0)); poseModele(m); const mt = monstre.matrixWorld.clone(); monstre.updateMatrixWorld(true);
+  const inv = corps.matrixWorld.clone().invert(), P = a => new THREE.Vector3().setFromMatrixPosition(a.matrixWorld).applyMatrix4(inv);
+  /* segments : [os, début, fin, filtre] */
+  const seg = [[0, new THREE.Vector3(0, 41, -22), new THREE.Vector3(0, 41, 22)], [1, P(cou), P(tetM)], [2, P(tetM), P(tetM).add(new THREE.Vector3(0, -2, 12))], [3, P(machoire), P(machoire).add(new THREE.Vector3(0, -2, 12))]];
+  queue.forEach((o, i) => seg.push([4 + i, P(o), i < 4 ? P(queue[i + 1]) : P(o).add(new THREE.Vector3(0, -2, -10))]));
+  pattes.forEach((p, j) => { seg.push([9 + j, P(p.hanche), P(p.genou)]); seg.push([13 + j, P(p.genou), P(p.genou).add(new THREE.Vector3(0, -16, 2))]); });
+  const pa = m.g.attributes.position, nv = pa.count, si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), v = new THREE.Vector3(), t = new THREE.Vector3(), ab = new THREE.Vector3();
+  const hancheY = Math.min(...pattes.map(p => P(p.hanche).y)) + 3;
+  for (let i = 0; i < nv; i++) { v.fromBufferAttribute(pa, i); let b1 = 0, d1 = 1e9, b2 = 0, d2 = 1e9;
+    for (const [o, a, b] of seg) { if (o >= 9 && v.y > hancheY) continue; if (o >= 4 && o <= 8 && v.z > -16) continue; if (o === 3 && (v.z < P(tetM).z || v.y > P(machoire).y)) continue;
+      ab.subVectors(b, a); const u = clamp(t.subVectors(v, a).dot(ab) / ab.lengthSq(), 0, 1), d = t.copy(a).addScaledVector(ab, u).distanceTo(v);
+      if (d < d1) { b2 = b1; d2 = d1; b1 = o; d1 = d; } else if (d < d2) { b2 = o; d2 = d; } }
+    const w1 = 1 / (d1 * d1 + 4), w2 = d2 < 1e8 ? 1 / (d2 * d2 + 4) : 0; si.set([b1, b2, 0, 0], i * 4); sw.set([w1 / (w1 + w2), w2 / (w1 + w2), 0, 0], i * 4); }
+  m.g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); m.g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
+  const os = art.map(a => { const b = new THREE.Bone(); a.add(b); return b; }); monstre.updateMatrixWorld(true);
+  const mesh = new THREE.SkinnedMesh(m.g, matPeau); mesh.castShadow = true; mesh.frustumCulled = false; mesh.userData.modele = true; corps.add(mesh); corps.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(os));
+  art.forEach((a, i) => a.rotation.copy(rot[i])); corps.quaternion.copy(q0); m.mesh = mesh; return mesh; }
+function modeleSculpte(f) { cachesM.forEach(o => o.visible = true); cachesM = []; Object.values(MOD).forEach(m => { if (m.mesh) m.mesh.visible = false; }); modeleVu = null;
+  if (!MOD[f] || M?.type === "colonie") { poseModele(null); return; } const mesh = lieModele(f); poseModele(MOD[f]); mesh.visible = true; modeleVu = f;
+  corps.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.modele && o !== pointFaible && o.visible && !o.isSprite && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.visible = false; cachesM.push(o); } }); }
+Object.keys(MODELES).forEach(id => chargeModele(id).catch(() => {}));
 const LUEURS = {};
 function appliqueForme(f, type) {
   matPeau.emissive.setHex(0); matPeau.emissiveMap = null; matPeau.emissiveIntensity = 1;
@@ -855,7 +898,7 @@ function nouveau() {
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
   appliqueForme(forme, type);
   M = { forme, type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -400), cap: 0, hp: (4800 + (nuitN - 1) * 1400) * PV[type], hpMax: (4800 + (nuitN - 1) * 1400) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
-  essaim.forEach(e => e.g.visible = false); pouvoirs(forme); { const o = LORE[forme] || LORE[type]; M.nom = o[0]; M.filiation = o[1]; }
+  essaim.forEach(e => e.g.visible = false); modeleSculpte(forme); pouvoirs(forme); { const o = LORE[forme] || LORE[type]; M.nom = o[0]; M.filiation = o[1]; }
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
   carcasses.splice(0).forEach(c => { scene.remove(c); c.geometry.dispose(); c.material.dispose(); });
@@ -1387,6 +1430,7 @@ function majMonstre(dt) {
   M.flinch = Math.max(0, (M.flinch || 0) - dt * 2.5); cou.rotation.x = lerp(cou.rotation.x, M.etat === "menace" ? 0.35 : M.etat === "recul" ? -0.25 : 0, dt * 3) - M.flinch * 0.05; if (M.type !== "colosse") corps.rotation.x = -M.flinch * 0.08;
   machoire.rotation.x = M.etat === "menace" || M.etat === "charge" ? 0.35 + Math.sin(performance.now() / 90) * 0.05 : 0.05;
   pointFaible.material.emissiveIntensity = M.faible > 0 ? 0.55 + Math.sin(performance.now() / 110) * 0.35 : 0;
+  pointFaible.visible = !modeleVu || M.faible > 0;
   lueurMenace.intensity = M.etat === "menace" ? 9000 * (0.6 + 0.4 * Math.sin(performance.now() / 70)) : 0;
   const pasIdx = Math.floor(M.gait * 2);
   if (pasIdx !== M.dernPas && M.vit > 3) { M.dernPas = pasIdx; { const pf = new THREE.Vector3(); pattes[pasIdx % 4].pied.getWorldPosition(pf); poussiere(pf); } const k = clamp(1 - dist / 600, 0.05, 1); Son.pasMonstre(k); J.secousse += k * 0.5; seisPic(k * (M.etat === "charge" ? 60 : 30)); }
@@ -1624,4 +1668,4 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
+window.__cabine = { get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
