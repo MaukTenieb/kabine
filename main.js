@@ -1620,7 +1620,7 @@ addEventListener("resize", taille); taille();
 let dern = performance.now(), acc = 0, gel = 0, ralenti = 0, rouge = 0;
 const flash = $("flash");
 nouveau(); allumage();
-let moyDt = 1 / 60, dernAjust = 0;
+let moyDt = 1 / 60, dernAjust = 0, modeLeger = false;
 function boucle(t) {
   const dtr = Math.min(0.1, (t - dern) / 1000); dern = t;
   /* fluidité : résolution adaptative, vise 55 images par seconde et plus */
@@ -1628,7 +1628,9 @@ function boucle(t) {
   if (t - dernAjust > 1500) { dernAjust = t; const pr = renderer.getPixelRatio(), max = Math.min(matchMedia("(pointer:coarse)").matches ? 1.5 : 2, devicePixelRatio || 1);
     /* budget 16,7 ms : on coupe d'abord l'occlusion ambiante (la passe la plus chère sur puce intégrée), puis on baisse la définition */
     if (moyDt > 1 / 45 && aoPass && aoPass.enabled) { aoPass.enabled = false; moyDt = 1 / 55; }
-    const npr = moyDt > 1 / 45 ? Math.max(0.6, pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); taille(); } }
+    /* mode léger, une seule fois : si la définition touche déjà son plancher et que l'image reste lente (carte graphique intégrée), on coupe le halo lumineux et l'ombre de la cabine, et on abaisse le plancher */
+    else if (moyDt > 1 / 30 && pr <= 0.61 && !modeLeger) { modeLeger = true; bloom.enabled = false; soleilCab.castShadow = false; soleil.shadow.mapSize.set(512, 512); soleil.shadow.map?.dispose(); soleil.shadow.map = null; renderer.setPixelRatio(0.5); taille(); moyDt = 1 / 40; }
+    const npr = moyDt > 1 / 45 ? Math.max(modeLeger ? 0.5 : 0.6, pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); taille(); } }
   if (ralenti > 0) ralenti -= dtr;
   let dt = dtr * (ralenti > 0 ? 0.3 : 1); if (gel > 0) { gel -= dtr; dt = 0; }
   try {
@@ -1672,4 +1674,4 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
+window.__cabine = { get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
