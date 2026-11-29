@@ -851,10 +851,10 @@ function nouveau() {
 
 /* ================= messages ================= */
 /* date du calendrier républicain, règle commune d'Insert Koin (kave/kos.js) */
-function dateRep(d) { const MO = ["vendémiaire", "brumaire", "frimaire", "nivôse", "pluviôse", "ventôse", "germinal", "floréal", "prairial", "messidor", "thermidor", "fructidor", "sansculottides"], DJ = ["Primidi", "Duodi", "Tridi", "Quartidi", "Quintidi", "Sextidi", "Septidi", "Octidi", "Nonidi", "Décadi"];
+function dateRep(d) { const MO = ["vendémiaire", "brumaire", "frimaire", "nivôse", "pluviôse", "ventôse", "germinal", "floréal", "prairial", "messidor", "thermidor", "fructidor", "sansculottides"];
   const sext = y => y < 20 ? (y === 3 || y === 7 || y === 11 || y === 15) : (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) && y % 4000 !== 0);
   let n = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1792, 8, 22)) / 864e5), y = 1; for (;;) { const l = sext(y) ? 366 : 365; if (n < l) break; n -= l; y++; }
-  const j = n % 30 + 1; return DJ[(j - 1) % 10] + " " + j + " " + MO[Math.floor(n / 30)] + " " + y; }
+  const j = n % 30 + 1; return j + " " + MO[Math.floor(n / 30)] + " " + y; }
 function annonceNom(n, f) { let e = document.getElementById("nomM"); if (!e) { e = document.createElement("div"); e.id = "nomM"; e.setAttribute("aria-live", "polite"); document.body.appendChild(e); }
   if (e.dataset.n === n && performance.now() - (+e.dataset.t || 0) < 4000) return; e.dataset.n = n; e.dataset.t = performance.now(); e.innerHTML = `<b></b><i></i>`; e.firstChild.textContent = n; e.lastChild.textContent = f; e.classList.remove("vu"); void e.offsetWidth; e.classList.add("vu"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("vu"), 4200); }
 function ticket(t) { if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
@@ -948,7 +948,7 @@ function resoudreFrappe() {
   if (J.epee > 0) { dg *= 1.8; etincelles(cible, 12); } else if (angle < 30) { J.coups = (J.coups || 0) + 1; if (J.coups >= 6) { J.epee = 25; J.coups = 0; Son.joue("charge", 1, 0.5); ticket("Lame déployée."); } }
   M.hp -= dg; J.eq += 0.1 * (J.ancre ? .3 : 1);
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
-  if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket({ lutteur: "Le lutteur", colosse: "Le colosse", volant: "Le volant", amphibie: "L'amphibie", colonie: "La reine" }[M.type] + " s'effondre."); }
+  if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
 }
 /* ================= laser frontal =================
    portée 420 m, 0,45 s de charge visible et audible, 0,7 s de tir, 4 s de recharge, +30 de chaleur :
@@ -996,7 +996,7 @@ function testeLaser(dernier) {
   laserA.copy(cible); etincelles(cible, 12); M.hp -= dg;
   if (M.type === "volant" && M.etat === "rode" && a < 14) { M.etat = "recul"; M.t = 4; M.faible = 4; ticket("Touché en vol : il tombe, sonné."); }
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
-  if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket({ lutteur: "Le lutteur", colosse: "Le colosse", volant: "Le volant", amphibie: "L'amphibie", colonie: "La reine" }[M.type] + " s'effondre."); }
+  if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
   return true;
 }
 const vols = [], gMis = new THREE.CylinderGeometry(0.4, 0.4, 3.2, 10).rotateX(Math.PI / 2), mMis = new THREE.MeshStandardMaterial({ color: 0x6d6e66, roughness: 0.5, metalness: 0.6, emissive: 0x000000 });
@@ -1326,7 +1326,7 @@ let seisDern = 0;
 function seisPic(v) { seis.push((Math.random() < .5 ? -1 : 1) * v); }
 /* écran panoramique, symbologie d'avionique : fond noir, B612 (police des cockpits Airbus), blanc / vert / ambre / rouge / cyan.
    Sept zones, de gauche à droite : structure, chaleur et armes, assiette, cible, sismographe, messages, heure et ciel. */
-const AV = { f: "#050708", trait: "#1d2328", b: "#e9edf0", v: "#3ddc84", a: "#ffb21f", r: "#ff4636", c: "#5ccbf2", g: "#7d878f" };
+const AV = { f: "#050708", trait: "#1d2328", b: "#e9edf0", v: "#ffe3a0", a: "#ffb21f", r: "#ff4636", c: "#5ccbf2", g: "#aab3ba" };
 const etat = v => v < 30 ? AV.r : v < 60 ? AV.a : AV.v;
 const ZONES = [[0, 330], [330, 820], [820, 1260], [1260, 1640], [1640, 2060], [2060, 2640], [2640, 3072]];
 function police(px, mono) { tg.font = `${px}px ${mono ? "'B612 Mono'" : "'B612'"}, monospace`; }
@@ -1347,7 +1347,7 @@ function dessineTdb() {
     tr(J.cabine, () => tg.rect(x0 - 22, y0, 44, 34)); tr(J.structure, () => tg.rect(x0 - 38, y0 + 46, 76, 90));
     tr(J.bras, () => { tg.moveTo(x0 - 50, y0 + 54); tg.lineTo(x0 - 78, y0 + 128); tg.moveTo(x0 + 50, y0 + 54); tg.lineTo(x0 + 78, y0 + 128); });
     tr(J.jambes, () => { tg.moveTo(x0 - 20, y0 + 150); tg.lineTo(x0 - 28, y0 + 212); tg.moveTo(x0 + 20, y0 + 150); tg.lineTo(x0 + 28, y0 + 212); });
-    police(34, true); tg.fillStyle = etat(J.structure); tg.textAlign = "center"; tg.fillText(Math.round(J.structure) + "%", x0, 304); tg.textAlign = "left"; }
+    police(40, true); tg.fillStyle = etat(J.structure); tg.textAlign = "center"; tg.fillText(Math.round(J.structure) + "%", x0, 304); tg.textAlign = "left"; }
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
   { const x = 360, w = 420;
     picto(x + 18, 58, P_FEU); const k = clamp(J.ch / 100, 0, 1);
@@ -1355,7 +1355,7 @@ function dessineTdb() {
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(x + 46, 42, (w - 48) * k, 32);
     tg.fillStyle = AV.r; tg.fillRect(x + 44 + (w - 44) * 0.9, 34, 3, 48);
     for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(x + 44 + (w - 44) * i / 10, 78, 2, i % 5 ? 8 : 16); }
-    police(30, true); tg.fillStyle = AV.b; tg.fillText(String(Math.round(J.ch)).padStart(3, " ") + "°", x + w - 92, 128);
+    police(38, true); tg.fillStyle = AV.b; tg.fillText(String(Math.round(J.ch)).padStart(3, " ") + "°", x + w - 110, 128);
     picto(x + 18, 170, P_LASER, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g);
     const pret = J.laserT <= 0 ? 1 : 1 - J.laserT / LASER.recharge;
     tg.strokeStyle = AV.g; tg.strokeRect(x + 44, 154, w - 44, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(x + 46, 156, (w - 48) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
@@ -1384,23 +1384,24 @@ function dessineTdb() {
     for (let i = 0; i <= 10; i++) { tg.beginPath(); tg.moveTo(x + i * w / 10, y); tg.lineTo(x + i * w / 10, y + h); tg.stroke(); }
     tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 3; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
   /* 6. messages : le plus récent en blanc, les autres s'éteignent ; ligne trop longue : défilement sur place */
-  { const x = 2080, w = 540; police(28, true); tg.save(); tg.beginPath(); tg.rect(x, 20, w, TDB_H - 40); tg.clip();
-    tickets.slice(0, 6).forEach((t, i) => { tg.fillStyle = i ? AV.g : AV.b; tg.globalAlpha = 1 - i * 0.13; const tw = tg.measureText(t).width, y = 64 + i * 46;
+  { const x = 2080, w = 540; police(40, true); tg.save(); tg.beginPath(); tg.rect(x, 20, w, TDB_H - 40); tg.clip();
+    tickets.slice(0, 4).forEach((t, i) => { t = L(t.slice(6)); tg.fillStyle = i ? AV.g : AV.b; tg.globalAlpha = 1 - i * 0.12; const tw = tg.measureText(t).width, y = 76 + i * 68;
       if (tw <= w - 10) tg.fillText(t, x, y); else { const L = tw + 80, o = (performance.now() / 1000 * 70) % L; tg.fillText(t, x - o, y); tg.fillText(t, x - o + L, y); } });
     tg.restore(); tg.globalAlpha = 1; }
   /* 7. heure, date, ciel réel du joueur, durée du combat */
   { const now = new Date(), x = 2670, jours = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     police(92, true); tg.fillStyle = AV.b; tg.fillText(String(now.getHours()).padStart(2, "0") + ((now.getSeconds() % 2) ? ":" : " ") + String(now.getMinutes()).padStart(2, "0"), x, 112);
-    police(32); tg.fillStyle = AV.c; tg.fillText(dateRep(now), x, 168);
-    tg.fillStyle = AV.b; police(28); const mt = meteoTxt, mw = tg.measureText(mt).width; tg.save(); tg.beginPath(); tg.rect(x, 190, 380, 50); tg.clip();
+    police(40); tg.fillStyle = AV.c; tg.fillText(dateRep(now), x, 170);
+    tg.fillStyle = AV.b; police(36); const mt = meteoTxt, mw = tg.measureText(mt).width; tg.save(); tg.beginPath(); tg.rect(x, 190, 380, 50); tg.clip();
     if (mw <= 380) tg.fillText(mt, x, 224); else { const L = mw + 60, o = (performance.now() / 1000 * 60) % L; tg.fillText(mt, x - o, 224); tg.fillText(mt, x - o + L, 224); } tg.restore();
-    const s = Math.floor((performance.now() - J.debut) / 1000); police(34, true); tg.fillStyle = AV.a; tg.fillText(String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"), x, 288); }
+    const s = Math.floor((performance.now() - J.debut) / 1000); police(42, true); tg.fillStyle = AV.a; tg.fillText(String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"), x, 288); }
   tTdb.needsUpdate = true;
   majHud();
 }
 const hud = $("hud");
 function majHud() { if (!hud || !M) return; const d = Math.round(Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z)), pret = J.laserT <= 0 && J.laserC <= 0;
-  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${d} m</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${Math.round(J.ch)}°</span><span class="${pret ? "" : "e"}">> laser</span><span class="${J.eau ? "" : "r"}">${J.eau} eau</span><span class="${J.mis ? "" : "e"}">${J.mis ? J.mis + " mis" : Math.ceil(J.misT) + " s"}</span>${J.epee > 0 ? `<span class="a">lame ${Math.ceil(J.epee)} s</span>` : J.coups ? `<span class="e">${J.coups}/6</span>` : ""}${M.faible > 0 ? '<span class="r">cou</span>' : ""}`; }
+  const pi = d => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${pi('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>')}${d}</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${pi('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>')}${Math.round(J.ch)}</span><span class="${pret ? "" : "e"}">${pi('<circle cx="5" cy="12" r="2.5"/><path d="M8 12h13M17 8l4 4-4 4"/>')}</span><span class="${J.eau ? "" : "r"}">${pi('<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>')}${J.eau}</span><span class="${J.mis ? "" : "e"}">${pi('<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>')}${J.mis ? J.mis : Math.ceil(J.misT) + "s"}</span>${J.epee > 0 ? `<span class="a">${pi('<path d="M14 3l7 0 0 7-10 10-4-4zM4 20l3-3"/>')}${Math.ceil(J.epee)}s</span>` : J.coups ? `<span class="e">${pi('<rect x="6" y="9" width="12" height="9" rx="3"/>')}${J.coups}/6</span>` : ""}${M.faible > 0 ? `<span class="r">${pi('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>')}</span>` : ""}`; }
 
 /* ================= météo réelle (hors page hébergée) ================= */
 let meteoTxt = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop().replace(/_/g, " ");
@@ -1421,10 +1422,11 @@ function tenir(bt, fait) {
   tenirClavier = [() => { if (!raf || barre.style.width === "0px" || barre.style.width === "0") { Son.init(); t0 = performance.now(); pas(); } }, () => { cancelAnimationFrame(raf); raf = 0; barre.style.width = "0"; }];
 }
 function demarrer() { Son.ton(60, 2, "sawtooth", 0.3, 60); nouveau(); mode = "combat"; ecran.hidden = true; if (!tactile) canvas.requestPointerLock?.(); }
-/* 29 nov. 2026 (Mauk Tenieb) : le catalogue affiche les noms du Lore (Offspring, « Deus Ex Maukie-na »), valables pour toutes les langues — un nom fixe par forme */
-const LORE = { lutteur: ["Masked Charioteer", "Masko-gonian Bull × The Chariot"], colosse: ["Generative Titan", "Masko-gonian Bull × Chesed"], volant: ["Neon Slicer", "Interzone × Mobil"], amphibie: ["Rooted Tanker", "Masko-gonian Bull × Chevron"], colonie: ["Venom Ledger", "Poisoned Bedtime Story × Texaco"],
-  hydre: ["Dual Seep", "BarbaCarcosa × BP"], drake: ["Flare Jackal", "BakuPotamia × Shell"], orang: ["Chaotic Orator", "Interzone × Hod"], griffon: ["Spectral Sovereign", "BarbaCarcosa × Malkuth"], wyverne: ["Crude Stinger", "BakuPotamia × Gulf"], wyrm: ["Labyrinthine Preacher", "Poisoned Bedtime Story × The Pope"],
-  squelette: ["Shadowed Sage", "Poisoned Bedtime Story × Chokhmah"], brasier: ["Cycle Burner", "BakuPotamia × The Wheel of Fortune"], pustule: ["Shadow Refinery", "BarbaCarcosa × Exxon"], regenere: ["Neon Ruin", "Interzone × The Tower"], salamandre: ["Shadow Tyrant", "BarbaCarcosa × The Emperor"], givre: ["Iron Restraint", "BakuPotamia × Gevurah"] };
+/* le catalogue affiche les noms du Lore (Offspring, « Deus Ex Maukie-na »), valables pour toutes les langues */
+let LORE = {}; const IDS_LORE = ["lutteur", "colosse", "volant", "amphibie", "colonie", "hydre", "drake", "orang", "griffon", "wyverne", "wyrm", "squelette", "brasier", "pustule", "regenere", "salamandre", "givre"];
+/* 29 nov. 2026 (Mauk Tenieb) : à chaque passage au catalogue, les noms du Lore se redistribuent au hasard entre les formes */
+function tirerLore() { const o = OFFSPRING.slice().sort(() => Math.random() - 0.5); LORE = {}; IDS_LORE.forEach((id, k) => LORE[id] = o[k % o.length]); }
+tirerLore();
 const ENNEMIS = [["lutteur", "Lutteur"], ["colosse", "Colosse"], ["volant", "Volant"], ["amphibie", "Amphibie"], ["colonie", "Colonie"]];
 const FORMES = [["hydre", "Hydre", "lutteur"], ["drake", "Drake", "lutteur"], ["orang", "Orang-outan", "colosse"], ["griffon", "Griffon", "volant"], ["wyverne", "Wyverne", "volant"], ["wyrm", "Wyrm", "amphibie"], ["squelette", "Squelette", "lutteur"], ["brasier", "Brasier", "lutteur"], ["pustule", "Pustuleux", "lutteur"], ["regenere", "Régénérant", "lutteur"], ["salamandre", "Salamandre", "amphibie"], ["givre", "Givre", "colosse"]];
 const NOMS = Object.fromEntries([...ENNEMIS, ...FORMES].map(e => [e[0], e[1]]));
@@ -1432,8 +1434,8 @@ let choixForme = null;
 let choix = "partie";
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
-  const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`);
-  tenirClavier = null; carte.innerHTML = `<div class="tete"><h1>${NOM}</h1></div><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${img ? "" : " ic"}${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v3L10.5 16.5l-3-3L18 3z"/><path d="M5.5 12.5l6 6M8.5 15.5l-4 4"/><circle cx="3.8" cy="20.2" r="1.3"/></svg>`}${img ? `<span>${nom}</span>` : ""}</button>`);
+  tirerLore(); tenirClavier = null; carte.innerHTML = `<div class="tete"><h1>${NOM}</h1></div><div class="choix">${carteE("partie", LANG === "fr" ? "Kampagne" : "Kampaign", null)}${carteE("aleatoire", "⚄", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
   <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3"/></svg>${tactile ? "saut" : "V"}</div></div>
   ${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}<p class="signe">un jeu KorhoBot · © Korhogo™ &amp; KorhoBot™</p>`;
   /* 29 nov. 2026 (Mauk Tenieb) : zéro bouton d'allumage — un clic sur une carte lance la partie */
@@ -1453,14 +1455,19 @@ function fin(gagne) {
   sauver();
   const offres = Object.keys(AMEL).filter(k => prog.amel[k] < 3).sort(() => Math.random() - 0.5).slice(0, 3);
   const pictoA = k => ({ poing: '<rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/>', blindage: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', refroid: '<path d="M12 3v18M5 7l14 10M19 7L5 17"/>', missiles: '<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>', laser: '<circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/>' })[k];
-  carte.innerHTML = (gagne ? `<h1>${nomE} abattu</h1><p>${mm(sec)}. Structure ${Math.round(J.structure)} %. Score ${score}.</p>` : `<h1>Robot à terre</h1><p>${nomE} reste debout. ${mm(sec)}. Score ${score}.</p>`)
-    + (gagne && prog.victoires === 3 ? `<p>Bouclier de garde débloqué : touche G, clic du stick gauche.</p>` : "")
-    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><span>${AMEL[k][0]} ${prog.amel[k] + 1}/3</span><small>${AMEL[k][1]}</small></button>`).join("")}</div>` : "")
-    + (entre ? `<div class="row"><input id="ini" maxlength="3" placeholder="AAA" aria-label="Initiales" autocomplete="off"><button id="inscrire">Palmarès n° ${rang + 1}</button></div>` : "")
-    + `<button class="tenir" id="re"><i></i>${choix === "partie" ? (gagne ? "Maintenir : nuit " + (nuitN + 1) : "Maintenir pour rallumer") : "Maintenir : revanche"}</button><div class="row"><button id="menu">Menu</button></div>`;
+  const ic = (d, c = "#ffe3a0", t = 22) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
+    P_ROBOT = '<rect x="8" y="3" width="8" height="6" rx="1"/><path d="M6 9h12v7H6zM9 16v5M15 16v5"/>', P_CROIX = '<path d="M5 5l14 14M19 5L5 19"/>', P_DEBOUT = '<path d="M12 3v18M7 8l5-5 5 5"/>',
+    P_TEMPS = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', P_STRUCT = '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', P_ETOILE = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    P_REJOUER = '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/>', P_LUNE = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', P_MENU = '<path d="M4 6h16M4 12h16M4 18h16"/>', P_COUPE = '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>',
+    stat = (p, v) => `<span class="st">${ic(p, "#ffa726", 18)}${v}</span>`, mmss = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+  carte.innerHTML = `<div class="bilan">${gagne ? ic(P_CROIX, "#ffa726", 44) : ic(P_ROBOT, "#c9302a", 44)}<h1>${nomE}</h1>${gagne ? "" : ic(P_DEBOUT, "#c9302a", 30)}</div><p class="stats">${stat(P_TEMPS, mmss(sec))}${gagne ? stat(P_STRUCT, Math.round(J.structure) + "%") : ""}${stat(P_ETOILE, score)}</p>`
+    + (gagne && prog.victoires === 3 ? `<p class="stats">${stat(P_STRUCT, "G")}</p>` : "")
+    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}" aria-label="${AMEL[k][0]} ${prog.amel[k] + 1}/3"><svg viewBox="0 0 24 24" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><span class="niv">${"●".repeat(prog.amel[k] + 1)}${"○".repeat(2 - prog.amel[k])}</span></button>`).join("")}</div>` : "")
+    + (entre ? `<div class="row"><input id="ini" maxlength="3" placeholder="AAA" aria-label="AAA" autocomplete="off"><button id="inscrire" aria-label="#${rang + 1}">${ic(P_COUPE)}<span>${rang + 1}</span></button></div>` : "")
+    + `<button class="tenir" id="re" aria-label="${choix === "partie" && gagne ? "+1" : "↻"}"><i></i>${choix === "partie" && gagne ? ic(P_LUNE, "#ffe3a0", 26) + "<span>" + (nuitN + 1) + "</span>" : ic(P_REJOUER, "#ffe3a0", 26)}</button><div class="row"><button id="menu" aria-label="☰">${ic(P_MENU)}</button></div>`;
   let choisi = !(gagne && offres.length);
   carte.querySelectorAll("[data-amel]").forEach(bt => bt.onclick = () => { if (choisi) return; choisi = true; prog.amel[bt.dataset.amel]++; sauver(); carte.querySelectorAll("[data-amel]").forEach(x => x.classList.toggle("fait", x === bt)); Son.relais(); });
-  if (entre) $("inscrire").onclick = () => { const ini = ($("ini").value || "???").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "???"; prog.palmares.push(Object.assign({ ini }, partie)); prog.palmares.sort((a, b) => b.score - a.score); prog.palmares.length = Math.min(prog.palmares.length, 10); sauver(); $("inscrire").disabled = true; $("inscrire").textContent = ini + " inscrit"; };
+  if (entre) $("inscrire").onclick = () => { const ini = ($("ini").value || "???").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "???"; prog.palmares.push(Object.assign({ ini }, partie)); prog.palmares.sort((a, b) => b.score - a.score); prog.palmares.length = Math.min(prog.palmares.length, 10); sauver(); $("inscrire").disabled = true; $("inscrire").innerHTML = "✓ " + ini; };
   if (choix === "partie") { if (gagne) nuitN++; else nuitN = 1; }
   $("menu").onclick = () => allumage();
   tenir($("re"), () => { corps.rotation.z = 0; corps.position.y = 0; demarrer(); });
