@@ -21,14 +21,17 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.95;
 const scene = new THREE.Scene();
+/* la cabine vit dans sa propre scène, dessinée après le monde, profondeur effacée : rien du dehors ne peut entrer dedans (skill fps-shooter, « view model ») */
+const sceneCab = new THREE.Scene(); const racineCab = new THREE.Group(); racineCab.matrixAutoUpdate = false; sceneCab.add(racineCab);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 4000);
 const tactile = matchMedia("(pointer:coarse)").matches;
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), tactile ? 0.5 : 0.65, 0.5, 0.96);
 /* occlusion ambiante (GTAO) : contact des pieds au sol, plis de peau, recoins de la cabine — sur ordinateur seulement */
+const passeCab = new RenderPass(sceneCab, camera); passeCab.clear = false; passeCab.clearDepth = true;
 if (!tactile) { const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 6, distanceExponent: 1.4, thickness: 4, scale: 1.2 }); ao.blendIntensity = 0.85; composer.addPass(ao); }
-composer.addPass(bloom); composer.addPass(new OutputPass());
+composer.addPass(passeCab); composer.addPass(bloom); composer.addPass(new OutputPass());
 /* étalonnage de pellicule inversible des années 1970 : ombres froides, hautes lumières chaudes, contraste en S,
    saturation retenue, grain animé, aberration chromatique en bord de cadre, vignettage */
 const etalon = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, grain: { value: tactile ? 0.035 : 0.05 } },
@@ -53,15 +56,16 @@ const nuit = heure < 6.5 || heure >= 20.5, crepu = !nuit && (heure < 8.5 || heur
 const cielHaut = new THREE.Color(nuit ? 0x0b1220 : crepu ? 0x3f4a63 : 0x7f95a6);
 const cielBas = new THREE.Color(nuit ? 0x26303d : crepu ? 0x8f7a6a : 0x7d7f80);
 scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0011);
-scene.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5));
+scene.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5)); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5));
 const soleil = new THREE.DirectionalLight(crepu ? 0xffb27a : 0xffe2c4, nuit ? 0.25 : crepu ? 1.4 : 1.5);
 soleil.position.set(260, crepu ? 160 : 420, 120); soleil.target.position.set(0, 0, -250); scene.add(soleil, soleil.target);
+{ const s2 = soleil.clone(); s2.castShadow = false; s2.target = new THREE.Object3D(); s2.target.position.set(0, 0, -250); sceneCab.add(s2, s2.target); }
 soleil.castShadow = true; soleil.shadow.mapSize.set(1024, 1024); Object.assign(soleil.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 50, far: 1200 }); soleil.shadow.bias = -0.0008;
 
 /* éclairage d'environnement : panorama HDR réel (Poly Haven, CC0), choisi selon l'heure du joueur */
 {
   const pm = new THREE.PMREMGenerator(renderer);
-  import(`./tex/${nuit ? "night" : crepu ? "sunset" : "sky"}.exr.js`).then(m => new EXRLoader().load(m.default, t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pm.fromEquirectangular(t).texture; t.dispose(); }, undefined, () => {})).catch(() => {});
+  import(`./tex/${nuit ? "night" : crepu ? "sunset" : "sky"}.exr.js`).then(m => new EXRLoader().load(m.default, t => { t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = sceneCab.environment = pm.fromEquirectangular(t).texture; t.dispose(); }, undefined, () => {})).catch(() => {});
 }
 /* ================= textures ================= */
 const loader = new THREE.TextureLoader();
@@ -161,67 +165,80 @@ const tete = new THREE.Group(); tete.position.set(0, 55, 0); robot.add(tete);
 const regard = new THREE.Group(); tete.add(regard); regard.add(camera); camera.position.set(0, 0.12, -0.5); /* œil avancé : la vitre gagne de la place sur le pupitre */
 const matTole = new THREE.MeshStandardMaterial({ map: tTole, normalMap: nrm("n_tole", 1), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.7, metalness: 0.45 });
 const matSombre = new THREE.MeshStandardMaterial({ color: 0x2e3729, roughness: 0.8, metalness: 0.3 });
-const cab = new THREE.Group(); tete.add(cab);
+const cab = new THREE.Group(); racineCab.add(cab);
 /* UV à l'échelle réelle : un panneau de tôle mesure 1,6 m sur chaque face, sans étirement */
 const boiteUV = (w, h, d, k = 1.6) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / k, uv.getY(i) * dims[f][1] / k); } return g; };
 const bloc = (w, h, d, x, y, z, mat = matTole, rx = 0) => { const b = new THREE.Mesh(boiteUV(w, h, d), mat); b.position.set(x, y, z); b.rotation.x = rx; cab.add(b); return b; };
-bloc(5.4, 0.5, 4.6, 0, 1.75, -0.9);                    /* toit */
-bloc(5.4, 0.6, 0.3, 0, 1.2, -2.65);                     /* traverse haute : haut de vitre à +0,9 m */
-bloc(0.35, 3.0, 0.3, -2.62, 0, -2.65); bloc(0.35, 3.0, 0.3, 2.62, 0, -2.65);   /* montants */
-bloc(0.3, 4.0, 4.6, -2.8, -0.2, -0.9); bloc(0.3, 4.0, 4.6, 2.8, -0.2, -0.9);    /* flancs */
-bloc(5.4, 1.3, 0.4, 0, -1.55, -2.55, matSombre);       /* allège : bas de vitre à -0,9 m */
-bloc(4.6, 0.12, 1.4, 0, -1.2, -1.75, matSombre, 0.5);   /* pupitre incliné vers le pilote */
-bloc(5.4, 0.3, 4.6, 0, -2.3, -0.9, matSombre);         /* plancher */
-/* tableau de bord : une toile dessinée en direct, posée sur le pupitre */
-/* cadrans ronds de la toile (x, y, rayon en pixels) : chaleur, télémètre, horloge à secondes */
-const CADRANS = [[150, 250, 118], [710, 330, 55], [1310, 300, 78]];
-const tdb = document.createElement("canvas"); tdb.width = 2048; tdb.height = 512; const tg = tdb.getContext("2d");
+/* cabine panoramique : vitre frontale de 6,6 m sur 2,4 m, deux vitres latérales en biais, montants fins d'aluminium.
+   Repères (œil en 0 ; 0,12 ; -0,5, regard baissé de 7°) : bas de vitre à 24° sous l'horizon, haut à 27° au-dessus. */
+const W2 = 3.3, HB = -1.0, HH = 1.4, ZF = -3.0, HV = HH - HB, YV = (HH + HB) / 2;
+const matAlu = new THREE.MeshStandardMaterial({ color: 0x8d9195, metalness: 1, roughness: 0.34 });
+const matAnod = new THREE.MeshStandardMaterial({ color: 0x1d2024, metalness: 0.85, roughness: 0.42 });
+bloc(8.8, 0.5, 0.5, 0, HH + 0.25, ZF);                          /* traverse haute */
+bloc(8.8, 0.35, 6.2, 0, HH + 0.6, -0.2);                        /* toit */
+bloc(8.8, 1.8, 0.4, 0, HB - 0.9, ZF - 0.05, matSombre);         /* allège */
+bloc(8.8, 0.3, 6.2, 0, -2.6, -0.2, matSombre);                  /* plancher */
+for (const sx of [-1, 1]) {
+  bloc(0.13, HV + 0.5, 0.2, sx * W2, YV, ZF, matAlu);           /* montant avant */
+  const dx = 0.9, dz = 1.7, L = Math.hypot(dx, dz), ang = -sx * Math.atan2(dz, dx), cx = sx * (W2 + dx / 2), cz = ZF + dz / 2;
+  const bas = bloc(L + 0.1, 1.8, 0.3, cx + sx * 0.1, HB - 0.9, cz, matSombre); bas.rotation.y = ang;
+  const haut = bloc(L + 0.1, 0.5, 0.5, cx + sx * 0.1, HH + 0.25, cz); haut.rotation.y = ang;
+  bloc(0.13, HV + 0.5, 0.2, sx * (W2 + dx), YV, ZF + dz, matAlu);   /* montant arrière */
+  bloc(0.3, 4.4, 4.6, sx * (W2 + dx + 0.15), -0.6, ZF + dz + 2.3);  /* flanc */
+  cab.userData["lat" + sx] = { cx, cz, ang, L };
+}
+/* pupitre : un seul écran panoramique dans un cadre d'aluminium anodisé, tourné vers l'œil (31° sous l'horizon, 2 m) */
+const TDB_W = 3072, TDB_H = 320, EC_W = 4.7, EC_H = 0.49;
+const tdb = document.createElement("canvas"); tdb.width = TDB_W; tdb.height = TDB_H; const tg = tdb.getContext("2d");
 const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpace; tTdb.anisotropy = 8;
-const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 1.075), new THREE.MeshStandardMaterial({ map: tTdb, color: 0x8e897c, roughness: 0.62, metalness: 0.2, emissiveMap: tTdb, emissive: 0x141412 }));
-ecranTdb.position.set(0, -0.98, -1.9); ecranTdb.rotation.set(-0.72, 0, 0); ecranTdb.scale.setScalar(0.82); /* pupitre redressé vers le pilote : lisible d'un coup d'œil */ cab.add(ecranTdb);
-/* le pupitre devient un objet : lunettes de laiton et verres bombés posés sur les cadrans de la toile, rebord de tôle */
-{ const P = (cx, cy) => new THREE.Vector3((cx / 2048 - 0.5) * 4.3, (0.5 - cy / 512) * 1.075, 0);
-  const laiton = new THREE.MeshStandardMaterial({ color: 0xb08d4a, metalness: 1, roughness: 0.32 });
-  const verre = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: 0.04, transparent: true, opacity: 0.06, clearcoat: 1, clearcoatRoughness: 0.03, depthWrite: false });
-  for (const [cx, cy, r] of CADRANS) { const p = P(cx, cy), R = r / 2048 * 4.3;
-    const lun = new THREE.Mesh(new THREE.TorusGeometry(R, R * 0.09, 10, 40), laiton); lun.position.copy(p).z = 0.012; ecranTdb.add(lun);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(R * 3.2, 32, 8, 0, Math.PI * 2, 0, Math.asin(1 / 3.2)), verre); dome.rotation.x = Math.PI / 2; dome.position.copy(p).z = 0.012 - R * 3.2 * Math.cos(Math.asin(1 / 3.2)); ecranTdb.add(dome); }
-  const levre = new THREE.Mesh(boiteUV(4.42, 0.08, 0.06), matTole); levre.position.set(0, -0.56, 0.02); ecranTdb.add(levre);
-  const levre2 = levre.clone(); levre2.position.y = 0.56; ecranTdb.add(levre2); }
-/* vitre : verre réel par-dessus les fissures (reflets du ciel), saleté, coulures et arc d'essuie-glace */
-{ const sal = toile(1024, 512, (g, w, h) => { g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) { const a = Math.random() * 0.18; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 2.4, 0, 7); g.fill(); }
-    for (let i = 0; i < 70; i++) { const x = Math.random() * w, y0 = h * (0.45 + Math.random() * 0.55), L = 30 + Math.random() * 120; const gr = g.createLinearGradient(x, y0, x, y0 - L); gr.addColorStop(0, "rgba(255,255,255,0.22)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(x, y0 - L, 1.5 + Math.random() * 2, L); }
-    const bas = g.createLinearGradient(0, h, 0, h * 0.55); bas.addColorStop(0, "rgba(255,255,255,0.45)"); bas.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = bas; g.fillRect(0, 0, w, h);
-    g.globalCompositeOperation = "destination-out"; g.lineWidth = 150; g.strokeStyle = "rgba(0,0,0,0.75)"; g.beginPath(); g.arc(w * 0.5, h * 1.02, h * 0.62, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); g.globalCompositeOperation = "source-over"; });
-  const tSal = new THREE.CanvasTexture(sal);
-  const glace = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 1.8), new THREE.MeshPhysicalMaterial({ color: 0x8a7c66, roughness: 0.55, metalness: 0, transparent: true, alphaMap: tSal, opacity: 0.9, depthWrite: false }));
-  glace.position.set(0, 0, -2.6); cab.add(glace);
-  const reflet = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 1.8), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.12, depthWrite: false }));
-  reflet.position.set(0, 0, -2.605); cab.add(reflet); }
+const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
+ecranTdb.position.set(0, -0.91, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
+{ const verre = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
+  verre.position.z = 0.004; ecranTdb.add(verre);
+  const cadre = new THREE.Mesh(boiteUV(EC_W + 0.16, EC_H + 0.14, 0.07), matAnod); cadre.position.z = -0.04; ecranTdb.add(cadre);
+  /* tablette usinée sous l'écran, qui rejoint l'allège */
+  const tab = new THREE.Mesh(boiteUV(EC_W + 1.2, 0.08, 0.95), matAlu); tab.position.set(0, -EC_H / 2 - 0.09, -0.42); tab.rotation.x = 0.541 + 0.25; ecranTdb.add(tab);
+  const joue = new THREE.Mesh(boiteUV(EC_W + 1.2, 0.9, 0.06), matAnod); joue.position.set(0, -0.05, -0.45); joue.rotation.x = -0.2; ecranTdb.add(joue);
+  /* deux rangées d'interrupteurs à clapet rouge, de chaque côté de l'écran */
+  const clapet = new THREE.MeshStandardMaterial({ color: 0x9e2318, roughness: 0.45, metalness: 0.1 });
+  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const g = new THREE.Group(); g.position.set(sx * (EC_W / 2 + 0.3), 0.12 - i * 0.14, 0.02); ecranTdb.add(g);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.03), matAnod); g.add(base);
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.035), clapet); c.position.set(0, 0.035, 0.03); c.rotation.x = -0.6; g.add(c); } }
+/* vitres : saleté, coulures, arc d'essuie-glace, reflets */
+const matGlace = (() => { const sal = toile(1024, 512, (g, w, h) => { g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) { const a = Math.random() * 0.16; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 2.2, 0, 7); g.fill(); }
+    for (let i = 0; i < 70; i++) { const x = Math.random() * w, y0 = h * (0.45 + Math.random() * 0.55), L = 30 + Math.random() * 120; const gr = g.createLinearGradient(x, y0, x, y0 - L); gr.addColorStop(0, "rgba(255,255,255,0.2)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(x, y0 - L, 1.5 + Math.random() * 2, L); }
+    const bas = g.createLinearGradient(0, h, 0, h * 0.7); bas.addColorStop(0, "rgba(255,255,255,0.4)"); bas.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = bas; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "destination-out"; g.lineWidth = 170; g.strokeStyle = "rgba(0,0,0,0.75)"; g.beginPath(); g.arc(w * 0.5, h * 1.02, h * 0.66, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.globalCompositeOperation = "source-over"; });
+  return new THREE.MeshPhysicalMaterial({ color: 0x8a7c66, roughness: 0.55, metalness: 0, transparent: true, alphaMap: new THREE.CanvasTexture(sal), opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }); })();
+const matReflet = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.02, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+{ const glace = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, HV), matGlace); glace.position.set(0, YV, ZF); cab.add(glace);
+  const reflet = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, HV), matReflet); reflet.position.set(0, YV, ZF - 0.005); cab.add(reflet);
+  for (const sx of [-1, 1]) { const u = cab.userData["lat" + sx];
+    for (const m of [matGlace, matReflet]) { const v = new THREE.Mesh(new THREE.PlaneGeometry(u.L, HV), m); v.position.set(u.cx, YV, u.cz); v.rotation.y = u.ang; cab.add(v); } } }
 /* vitre : teinte et fissures */
 const fis = document.createElement("canvas"); fis.width = 1024; fis.height = 512; const fg = fis.getContext("2d");
 const tFis = new THREE.CanvasTexture(fis); tFis.colorSpace = THREE.SRGBColorSpace;
-const vitre = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 1.8), new THREE.MeshBasicMaterial({ map: tFis, transparent: true, depthWrite: false }));
-vitre.position.set(0, 0, -2.62); cab.add(vitre);
-/* pense-bêtes collés au bord de la vitre */
+const vitre = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, HV), new THREE.MeshBasicMaterial({ map: tFis, transparent: true, depthWrite: false }));
+vitre.position.set(0, YV, ZF - 0.02); cab.add(vitre);
+/* pense-bêtes collés dans les coins bas de la vitre */
 function postit(txt, x, y, rot, coul) {
   const c = toile(256, 256, (g, w, h) => { g.fillStyle = coul; g.fillRect(0, 0, w, h); g.strokeStyle = "#2b2a18"; g.lineWidth = 14; g.lineCap = "round"; g.beginPath();
     if (txt === "recul") { g.moveTo(128, 50); g.lineTo(128, 200); g.moveTo(70, 145); g.lineTo(128, 205); g.lineTo(186, 145); g.moveTo(60, 40); g.lineTo(196, 40); }
     else { g.arc(128, 128, 70, 0, 7); g.moveTo(98, 128); g.lineTo(158, 128); }
     g.stroke(); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-  m.position.set(x, y, -2.34); m.rotation.z = rot; cab.add(m);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+  m.position.set(x, y, ZF + 0.03); m.rotation.z = rot; cab.add(m);
 }
-postit("recul", -1.95, -1.0, -0.05, "#f4e27a"); postit("cou", 1.95, -1.0, 0.06, "#f1b9a6");
+postit("recul", -2.95, HB + 0.25, -0.05, "#f4e27a"); postit("cou", 2.95, HB + 0.25, 0.06, "#f1b9a6");
 /* manettes : elles bougent avec les commandes */
 const manche = x => { const g = new THREE.Group(); g.position.set(x, -1.95, -1.05); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.7, 8), matSombre); t.position.y = 0.35; const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.2, 10), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); p.position.y = 0.75; g.add(t, p); cab.add(g); return g; };
 const mancheG = manche(-0.7), mancheD = manche(0.7);
-const voyant = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 8), new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x000000 }));
-voyant.position.set(2.25, -1.0, -1.95); cab.add(voyant);
-const lampeCab = new THREE.PointLight(0xffd9a0, 1.6, 7); lampeCab.position.set(0, 1.2, -0.8); cab.add(lampeCab);
+const voyant = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), new THREE.MeshStandardMaterial({ color: 0x5a1a14, emissive: 0x000000 }));
+voyant.position.set(EC_W / 2 + 0.3, 0.26, 0.03); ecranTdb.add(voyant);
+const lampeCab = new THREE.PointLight(0xffd9a0, 1.6, 8); lampeCab.position.set(0, 1.0, -0.9); cab.add(lampeCab);
 /* bras du robot, visibles sous la vitre */
 const bras = [];
 for (const sx of [-1, 1]) {
@@ -395,10 +412,12 @@ function ticket(t) { const d = new Date(); tickets.unshift(String(d.getHours()).
    La tête du robot (cabine) et son torse sont deux sphères ; le monstre en a une par partie qui peut atteindre la vitre. */
 const CAB = [{ dy: 0, r: 5.5 }, { dy: -18, r: 10 }];
 const pW = new THREE.Vector3(), cW = new THREE.Vector3();
+/* la tête mesure 27 m : sphères de la nuque au bout du museau, mâchoire et cornes comprises (coordonnées locales de tetM) */
+const TETE_SPH = [[0, 1, 0, 8.6], [0, 0, 7, 7.2], [0, -1, 13, 5.6], [0, -2.2, 17.5, 3.6], [0, -5, 8, 4.2], [0, -5, 14, 3.4], [-4, 9, -1, 3.2], [4, 9, -1, 3.2]];
 function spheresMonstre() {
   monstre.updateMatrixWorld(true); const e = monstre.scale.x, out = [];
   const add = (o, r, dy = 0) => { if (!o.visible && o !== corps) return; o.getWorldPosition(pW); pW.y += dy; out.push([pW.clone(), r]); };
-  add(tetM, 8 * e, 0); add(cou, 8 * e); add(corps, 18 * e * (M.type === "volant" ? 0.6 : 1), 41 * e * (M.type === "volant" ? 0.5 : 1));
+  for (const [x, y, z, r] of TETE_SPH) { pW.set(x, y, z); tetM.localToWorld(pW); out.push([pW.clone(), r * e]); } add(cou, 8 * e); add(corps, 18 * e * (M.type === "volant" ? 0.6 : 1), 41 * e * (M.type === "volant" ? 0.5 : 1));
   if (M.type === "volant") ailes.children.forEach(g => { const t = new THREE.Vector3(g.userData.sx * 40, 0, 0); g.localToWorld(t); out.push([t, 8]); });
   queue.slice(2).forEach(b => { b.getWorldPosition(pW); out.push([pW.clone(), 4 * e]); });
   return out;
@@ -790,72 +809,77 @@ function majMonstre(dt) {
 /* ================= tableau de bord ================= */
 let seisDern = 0;
 function seisPic(v) { seis.push((Math.random() < .5 ? -1 : 1) * v); }
-/* plaque de laiton gravée d'un pictogramme : zéro mot sur le pupitre, sauf les messages */
-function plaque(x, y, picto) { const gr = tg.createLinearGradient(x, y, x, y + 46); gr.addColorStop(0, "#d6b36a"); gr.addColorStop(1, "#8a6a2e"); tg.fillStyle = gr; tg.beginPath(); tg.roundRect(x, y, 70, 46, 6); tg.fill();
-  tg.fillStyle = "#4a3a1a"; [[x + 7, y + 23], [x + 63, y + 23]].forEach(([a, b]) => { tg.beginPath(); tg.arc(a, b, 3, 0, 7); tg.fill(); });
-  tg.save(); tg.translate(x + 35, y + 23); tg.strokeStyle = "#2a2010"; tg.fillStyle = "#2a2010"; tg.lineWidth = 3.5; tg.lineCap = "round"; tg.lineJoin = "round"; tg.beginPath(); picto(); tg.restore(); }
-const PICTO = {
-  chaleur: () => { tg.moveTo(0, -15); tg.bezierCurveTo(12, -4, 10, 6, 0, 14); tg.bezierCurveTo(-10, 6, -12, -4, 0, -15); tg.stroke(); },
-  robot: () => { tg.strokeRect(-6, -16, 12, 9); tg.strokeRect(-9, -5, 18, 13); tg.moveTo(-5, 9); tg.lineTo(-6, 16); tg.moveTo(5, 9); tg.lineTo(6, 16); tg.stroke(); },
-  niveau: () => { tg.beginPath(); tg.roundRect(-20, -8, 40, 16, 8); tg.stroke(); tg.beginPath(); tg.arc(0, 0, 4, 0, 7); tg.fill(); },
-  onde: () => { tg.moveTo(-22, 0); for (let i = -22; i <= 22; i += 4) tg.lineTo(i, Math.sin(i * 0.7) * (10 - Math.abs(i) * 0.35)); tg.stroke(); },
-  cible: () => { tg.arc(0, 0, 12, 0, 7); tg.moveTo(-18, 0); tg.lineTo(18, 0); tg.moveTo(0, -18); tg.lineTo(0, 18); tg.stroke(); },
-  papier: () => { tg.strokeRect(-11, -15, 22, 30); tg.moveTo(-6, -7); tg.lineTo(6, -7); tg.moveTo(-6, 0); tg.lineTo(6, 0); tg.moveTo(-6, 7); tg.lineTo(3, 7); tg.stroke(); }
-};
-/* boîtier encastré : bakélite noire, quatre vis */
-function boitier(x, y, w, h) { tg.fillStyle = "rgba(0,0,0,0.45)"; tg.fillRect(x + 6, y + 8, w, h); const gr = tg.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, "#26241f"); gr.addColorStop(1, "#141310"); tg.fillStyle = gr; tg.fillRect(x, y, w, h);
-  tg.strokeStyle = "#3a382f"; tg.lineWidth = 3; tg.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3); tg.fillStyle = "#6b6656"; [[x + 12, y + 12], [x + w - 12, y + 12], [x + 12, y + h - 12], [x + w - 12, y + h - 12]].forEach(([a, b]) => { tg.beginPath(); tg.arc(a, b, 5, 0, 7); tg.fill(); }); }
-/* cadran rond : fond crème vieilli, graduations, zone rouge, aiguille */
-function cadran(cx, cy, r, v, rouge, coul = "#1a1712") { const gr = tg.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r); gr.addColorStop(0, "#d9cfb0"); gr.addColorStop(1, "#a99b74"); tg.fillStyle = gr; tg.beginPath(); tg.arc(cx, cy, r, 0, 7); tg.fill();
-  const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25; tg.strokeStyle = "#b8352a"; tg.lineWidth = r * 0.09; tg.beginPath(); tg.arc(cx, cy, r * 0.8, a0 + (a1 - a0) * rouge, a1); tg.stroke();
-  tg.strokeStyle = "#1a1712"; for (let i = 0; i <= 20; i++) { const a = a0 + (a1 - a0) * i / 20, L = i % 5 ? 0.08 : 0.16; tg.lineWidth = i % 5 ? 2 : 4; tg.beginPath(); tg.moveTo(cx + Math.cos(a) * r * 0.9, cy + Math.sin(a) * r * 0.9); tg.lineTo(cx + Math.cos(a) * r * (0.9 - L), cy + Math.sin(a) * r * (0.9 - L)); tg.stroke(); }
-  const a = a0 + (a1 - a0) * clamp(v, 0, 1); tg.strokeStyle = coul; tg.lineWidth = r * 0.06; tg.beginPath(); tg.moveTo(cx - Math.cos(a) * r * 0.15, cy - Math.sin(a) * r * 0.15); tg.lineTo(cx + Math.cos(a) * r * 0.82, cy + Math.sin(a) * r * 0.82); tg.stroke();
-  tg.fillStyle = "#2a2620"; tg.beginPath(); tg.arc(cx, cy, r * 0.09, 0, 7); tg.fill(); }
-function fondTole() { const im = tTole.image; tg.fillStyle = "#3d4634"; tg.fillRect(0, 0, 2048, 512);
-  if (im && im.width) { tg.globalAlpha = 0.85; for (let x = 0; x < 2048; x += 400) for (let y = 0; y < 512; y += 400) tg.drawImage(im, x, y, 400, 400); tg.globalAlpha = 1; tg.fillStyle = "rgba(20,24,16,0.35)"; tg.fillRect(0, 0, 2048, 512); } }
+/* écran panoramique, symbologie d'avionique : fond noir, B612 (police des cockpits Airbus), blanc / vert / ambre / rouge / cyan.
+   Sept zones, de gauche à droite : structure, chaleur et armes, assiette, cible, sismographe, messages, heure et ciel. */
+const AV = { f: "#050708", trait: "#1d2328", b: "#e9edf0", v: "#3ddc84", a: "#ffb21f", r: "#ff4636", c: "#5ccbf2", g: "#7d878f" };
+const etat = v => v < 30 ? AV.r : v < 60 ? AV.a : AV.v;
+const ZONES = [[0, 330], [330, 820], [820, 1260], [1260, 1640], [1640, 2060], [2060, 2640], [2640, 3072]];
+function police(px, mono) { tg.font = `${px}px ${mono ? "'B612 Mono'" : "'B612'"}, monospace`; }
+function cadreZone(x0, x1, alerte) { tg.strokeStyle = alerte ? AV.r : AV.trait; tg.lineWidth = alerte ? 6 : 3; tg.strokeRect(x0 + 8, 10, x1 - x0 - 16, TDB_H - 20); }
+function picto(x, y, f, coul = AV.g) { tg.save(); tg.translate(x, y); tg.strokeStyle = tg.fillStyle = coul; tg.lineWidth = 3; tg.lineCap = tg.lineJoin = "round"; tg.beginPath(); f(); tg.restore(); }
+const P_FEU = () => { tg.moveTo(0, -13); tg.bezierCurveTo(11, -3, 9, 6, 0, 12); tg.bezierCurveTo(-9, 6, -11, -3, 0, -13); tg.stroke(); };
+const P_EAU = () => { tg.moveTo(0, -13); tg.quadraticCurveTo(10, 2, 0, 12); tg.quadraticCurveTo(-10, 2, 0, -13); tg.stroke(); };
+const P_LASER = () => { tg.arc(-9, 0, 5, 0, 7); tg.moveTo(-4, 0); tg.lineTo(14, 0); tg.moveTo(9, -5); tg.lineTo(14, 0); tg.lineTo(9, 5); tg.stroke(); };
+try { document.fonts.load("28px 'B612'"); document.fonts.load("28px 'B612 Mono'"); } catch (e) {}
 function dessineTdb() {
-  fondTole();
-  /* chaleur : cadran rond */
-  boitier(18, 110, 264, 282); plaque(115, 52, PICTO.chaleur); cadran(150, 250, 118, (J.ch - 10) / 90, 0.85, J.ch > 90 ? "#b8352a" : "#1a1712");
-  /* robot : silhouette rétroéclairée */
-  boitier(300, 110, 200, 282); plaque(365, 52, PICTO.robot);
-  { const c = v => v < 30 ? "#ff5a3a" : v < 60 ? "#f0a840" : "#9ccf7a", x0 = 400, y0 = 140; tg.lineWidth = 12; tg.lineCap = "round"; tg.shadowBlur = 14;
-    const trait = (v, f) => { tg.strokeStyle = tg.shadowColor = c(v); tg.beginPath(); f(); tg.stroke(); };
-    trait(J.cabine, () => tg.rect(x0 - 24, y0, 48, 38)); trait(J.structure, () => tg.rect(x0 - 40, y0 + 52, 80, 95));
-    trait(J.bras, () => { tg.moveTo(x0 - 52, y0 + 60); tg.lineTo(x0 - 82, y0 + 140); tg.moveTo(x0 + 52, y0 + 60); tg.lineTo(x0 + 82, y0 + 140); });
-    trait(J.jambes, () => { tg.moveTo(x0 - 22, y0 + 158); tg.lineTo(x0 - 30, y0 + 230); tg.moveTo(x0 + 22, y0 + 158); tg.lineTo(x0 + 30, y0 + 230); }); tg.shadowBlur = 0; }
-  /* équilibre : niveau à bulle en verre, puis télémètre rond */
-  boitier(520, 110, 380, 282); plaque(560, 52, PICTO.niveau); plaque(780, 52, PICTO.cible);
-  { const gr = tg.createLinearGradient(0, 130, 0, 190); gr.addColorStop(0, "#e8f0c8"); gr.addColorStop(1, "#a9b67c"); tg.fillStyle = gr; tg.beginPath(); tg.roundRect(560, 130, 300, 56, 28); tg.fill(); tg.strokeStyle = "#1a1712"; tg.lineWidth = 3; tg.stroke();
-    tg.beginPath(); tg.moveTo(685, 130); tg.lineTo(685, 186); tg.moveTo(735, 130); tg.lineTo(735, 186); tg.stroke();
-    tg.fillStyle = Math.abs(J.eq) > .6 ? "rgba(200,60,40,0.85)" : "rgba(255,255,240,0.9)"; tg.beginPath(); tg.ellipse(710 + clamp(J.eq, -1, 1) * 130, 158, 24, 17, 0, 0, 7); tg.fill(); }
-  if (J.chute) { tg.fillStyle = "#1c1f1a"; tg.fillRect(560, 200, 300, 16); tg.fillStyle = "#e9a53a"; tg.fillRect(560, 200, 300 * clamp(J.relev / 3, 0, 1), 16); }
-  const d = Math.round(Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z));
-  cadran(710, 330, 55, clamp(1 - d / 600, 0, 1), 0.8);
-  for (let i = 0; i < nuitN; i++) { tg.fillStyle = "#e9dfc0"; tg.fillRect(800 + i * 14, 290, 7, 34); }
-  /* sismographe : rouleau de papier jauni sous verre */
-  boitier(920, 110, 330, 282); plaque(1050, 52, PICTO.onde);
-  { const gr = tg.createLinearGradient(940, 0, 1230, 0); gr.addColorStop(0, "#c9bd98"); gr.addColorStop(0.1, "#d8cdac"); gr.addColorStop(0.9, "#d8cdac"); gr.addColorStop(1, "#c9bd98"); tg.fillStyle = gr; tg.fillRect(940, 130, 290, 240);
-    tg.strokeStyle = "rgba(150,120,90,0.4)"; tg.lineWidth = 1; for (let y = 130; y < 370; y += 20) { tg.beginPath(); tg.moveTo(940, y); tg.lineTo(1230, y); tg.stroke(); }
-    tg.strokeStyle = "#6d1810"; tg.lineWidth = 2.5; tg.beginPath(); seis.forEach((v, i) => { const x = 940 + i * 2.4, y = 250 + clamp(v, -110, 110); i ? tg.lineTo(x, y) : tg.moveTo(x, y); }); tg.stroke(); }
-  if (J.arret > 0) { tg.fillStyle = (performance.now() / 250 | 0) % 2 ? "#ff4a2a" : "#5a1a10"; tg.beginPath(); tg.arc(1085, 410, 16, 0, 7); tg.fill(); }
-  /* horloge à secondes */
-  boitier(1262, 110, 200, 282); cadran(1310, 300, 78, (new Date().getSeconds()) / 60, 1); 
-  /* messages : bande de téléscripteur */
-  boitier(1480, 110, 550, 282); plaque(1720, 52, PICTO.papier);
-  tg.fillStyle = "#cfc4a4"; tg.fillRect(1500, 130, 510, 160); tg.fillStyle = "#1c1a16"; tg.font = "600 25px 'Courier New',monospace";
-  /* ligne trop longue : elle défile sur place, en téléprompteur, sans coupure */
-  tg.save(); tg.beginPath(); tg.rect(1505, 130, 500, 160); tg.clip();
-  tickets.slice(0, 5).forEach((t, i) => { tg.globalAlpha = 1 - i * 0.15; const w = tg.measureText(t).width, y = 160 + i * 30;
-    if (w <= 490) tg.fillText(t, 1510, y); else { const L = w + 80, o = (performance.now() / 1000 * 70) % L; tg.fillText(t, 1510 - o, y); tg.fillText(t, 1510 - o + L, y); } });
-  tg.restore(); tg.globalAlpha = 1;
-  const now = new Date(), hh = String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
-  [...hh].forEach((c, i) => { const x = 1500 + i * 54; const gr = tg.createLinearGradient(0, 305, 0, 381); gr.addColorStop(0, "#2a2a28"); gr.addColorStop(0.5, "#141414"); gr.addColorStop(0.51, "#050505"); gr.addColorStop(1, "#1c1c1a"); tg.fillStyle = gr; tg.fillRect(x, 305, 48, 76);
-    tg.fillStyle = "#efe9d8"; tg.font = "700 60px 'Barlow Condensed',sans-serif"; tg.fillText(c, x + 10, 364); tg.fillStyle = "#000"; tg.fillRect(x, 342, 48, 2); });
-  const jours = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-  tg.fillStyle = "#cfc4a4"; tg.fillRect(1730, 305, 280, 76); tg.fillStyle = "#b8352a"; tg.font = "700 44px 'Barlow Condensed',sans-serif"; tg.fillText(now.getDate(), 1742, 358);
-  tg.fillStyle = "#1c1a16"; tg.font = "600 26px 'Barlow Condensed',sans-serif"; tg.fillText(jours[now.getDay()] + " " + mois[now.getMonth()] + " " + now.getFullYear(), 1796, 352);
-  tg.fillStyle = "#e9dfc0"; tg.font = "600 26px 'Barlow Condensed',sans-serif"; tg.fillText(meteoTxt + "   " + String(Math.floor((performance.now() - J.debut) / 60000)).padStart(2, "0") + ":" + String(Math.floor((performance.now() - J.debut) / 1000) % 60).padStart(2, "0"), 1500, 430);
+  tg.fillStyle = AV.f; tg.fillRect(0, 0, TDB_W, TDB_H);
+  /* fin quadrillage de dalle : on voit que c'est un écran */
+  tg.fillStyle = "rgba(255,255,255,0.018)"; for (let y = 0; y < TDB_H; y += 4) tg.fillRect(0, y, TDB_W, 1);
+  ZONES.forEach(([a, b], i) => cadreZone(a, b, (i === 4 && J.arret > 0 && (performance.now() / 250 | 0) % 2) || (i === 1 && J.ch > 90)));
+  /* 1. structure : silhouette du robot, chaque partie à sa couleur d'état */
+  { const x0 = 165, y0 = 62; tg.lineWidth = 10; tg.lineCap = "round";
+    const tr = (v, f) => { tg.strokeStyle = etat(v); tg.beginPath(); f(); tg.stroke(); };
+    tr(J.cabine, () => tg.rect(x0 - 22, y0, 44, 34)); tr(J.structure, () => tg.rect(x0 - 38, y0 + 46, 76, 90));
+    tr(J.bras, () => { tg.moveTo(x0 - 50, y0 + 54); tg.lineTo(x0 - 78, y0 + 128); tg.moveTo(x0 + 50, y0 + 54); tg.lineTo(x0 + 78, y0 + 128); });
+    tr(J.jambes, () => { tg.moveTo(x0 - 20, y0 + 150); tg.lineTo(x0 - 28, y0 + 212); tg.moveTo(x0 + 20, y0 + 150); tg.lineTo(x0 + 28, y0 + 212); });
+    police(34, true); tg.fillStyle = etat(J.structure); tg.textAlign = "center"; tg.fillText(Math.round(J.structure) + "%", x0, 304); tg.textAlign = "left"; }
+  /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
+  { const x = 360, w = 420;
+    picto(x + 18, 58, P_FEU); const k = clamp(J.ch / 100, 0, 1);
+    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x + 44, 40, w - 44, 36);
+    tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(x + 46, 42, (w - 48) * k, 32);
+    tg.fillStyle = AV.r; tg.fillRect(x + 44 + (w - 44) * 0.9, 34, 3, 48);
+    for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(x + 44 + (w - 44) * i / 10, 78, 2, i % 5 ? 8 : 16); }
+    police(30, true); tg.fillStyle = AV.b; tg.fillText(String(Math.round(J.ch)).padStart(3, " ") + "°", x + w - 92, 128);
+    picto(x + 18, 170, P_LASER, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g);
+    const pret = J.laserT <= 0 ? 1 : 1 - J.laserT / LASER.recharge;
+    tg.strokeStyle = AV.g; tg.strokeRect(x + 44, 154, w - 44, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(x + 46, 156, (w - 48) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
+    picto(x + 18, 252, P_EAU, J.eau ? AV.c : AV.r);
+    for (let i = 0; i < 8; i++) { tg.strokeStyle = AV.g; tg.strokeRect(x + 44 + i * 47, 236, 38, 32); if (i < J.eau) { tg.fillStyle = AV.c; tg.fillRect(x + 48 + i * 47, 240, 30, 24); } } }
+  /* 3. assiette : horizon artificiel, la maquette penche avec l'équilibre ; barre de relevage en cas de chute */
+  { const cx = 1040, cy = 160, R = 120, a = clamp(J.eq, -1, 1) * 0.6 + (J.chute ? 1.1 : 0);
+    tg.save(); tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.clip();
+    tg.translate(cx, cy); tg.rotate(a); tg.fillStyle = "#16324a"; tg.fillRect(-R * 2, -R * 2, R * 4, R * 2); tg.fillStyle = "#3b2a17"; tg.fillRect(-R * 2, 0, R * 4, R * 2);
+    tg.strokeStyle = AV.b; tg.lineWidth = 3; tg.beginPath(); tg.moveTo(-R * 2, 0); tg.lineTo(R * 2, 0); for (const d of [-40, -20, 20, 40]) { tg.moveTo(-26, d); tg.lineTo(26, d); } tg.stroke(); tg.restore();
+    tg.strokeStyle = Math.abs(J.eq) > .6 ? AV.r : AV.a; tg.lineWidth = 7; tg.beginPath(); tg.moveTo(cx - 70, cy); tg.lineTo(cx - 22, cy); tg.lineTo(cx - 22, cy + 14); tg.moveTo(cx + 70, cy); tg.lineTo(cx + 22, cy); tg.lineTo(cx + 22, cy + 14); tg.stroke();
+    tg.fillStyle = AV.a; tg.fillRect(cx - 5, cy - 5, 10, 10);
+    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
+    if (J.chute) { tg.fillStyle = "#222"; tg.fillRect(cx - R, 292, 2 * R, 12); tg.fillStyle = AV.a; tg.fillRect(cx - R, 292, 2 * R * clamp(J.relev / 3, 0, 1), 12); } }
+  /* 4. cible : distance en mètres, cap relatif sur une rose ; nuits gagnées en traits */
+  { const dx = M.pos.x - robot.position.x, dz = M.pos.z - robot.position.z, d = Math.round(Math.hypot(dx, dz)), rel = wrapA(Math.atan2(dx, -dz) - J.cap), cx = 1450, cy = 132, R = 86;
+    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
+    for (let i = 0; i < 36; i++) { const an = i * Math.PI / 18; tg.beginPath(); tg.moveTo(cx + Math.sin(an) * R, cy - Math.cos(an) * R); tg.lineTo(cx + Math.sin(an) * (R - (i % 9 ? 7 : 16)), cy - Math.cos(an) * (R - (i % 9 ? 7 : 16))); tg.stroke(); }
+    tg.fillStyle = AV.b; tg.beginPath(); tg.moveTo(cx, cy - 16); tg.lineTo(cx - 9, cy + 10); tg.lineTo(cx + 9, cy + 10); tg.fill();
+    const coul = d < 60 ? AV.r : d < LASER.portee ? AV.a : AV.c; tg.fillStyle = coul; tg.beginPath(); tg.arc(cx + Math.sin(rel) * (R - 4), cy - Math.cos(rel) * (R - 4), 12, 0, 7); tg.fill();
+    police(46, true); tg.fillStyle = coul; tg.textAlign = "center"; tg.fillText(d + " m", cx, 278); tg.textAlign = "left";
+    for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.b; tg.fillRect(1290 + i * 12, 296, 6, 12); } }
+  /* 5. sismographe : trace verte sur grille */
+  { const x = 1660, w = 380, y = 30, h = 260; tg.strokeStyle = "#13261b"; tg.lineWidth = 1;
+    for (let i = 0; i <= 8; i++) { tg.beginPath(); tg.moveTo(x, y + i * h / 8); tg.lineTo(x + w, y + i * h / 8); tg.stroke(); }
+    for (let i = 0; i <= 10; i++) { tg.beginPath(); tg.moveTo(x + i * w / 10, y); tg.lineTo(x + i * w / 10, y + h); tg.stroke(); }
+    tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 3; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
+  /* 6. messages : le plus récent en blanc, les autres s'éteignent ; ligne trop longue : défilement sur place */
+  { const x = 2080, w = 540; police(28, true); tg.save(); tg.beginPath(); tg.rect(x, 20, w, TDB_H - 40); tg.clip();
+    tickets.slice(0, 6).forEach((t, i) => { tg.fillStyle = i ? AV.g : AV.b; tg.globalAlpha = 1 - i * 0.13; const tw = tg.measureText(t).width, y = 64 + i * 46;
+      if (tw <= w - 10) tg.fillText(t, x, y); else { const L = tw + 80, o = (performance.now() / 1000 * 70) % L; tg.fillText(t, x - o, y); tg.fillText(t, x - o + L, y); } });
+    tg.restore(); tg.globalAlpha = 1; }
+  /* 7. heure, date, ciel réel du joueur, durée du combat */
+  { const now = new Date(), x = 2670, jours = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+    police(92, true); tg.fillStyle = AV.b; tg.fillText(String(now.getHours()).padStart(2, "0") + ((now.getSeconds() % 2) ? ":" : " ") + String(now.getMinutes()).padStart(2, "0"), x, 112);
+    police(32); tg.fillStyle = AV.c; tg.fillText(jours[now.getDay()] + " " + now.getDate() + " " + mois[now.getMonth()] + " " + now.getFullYear(), x, 168);
+    tg.fillStyle = AV.b; police(28); const mt = meteoTxt, mw = tg.measureText(mt).width; tg.save(); tg.beginPath(); tg.rect(x, 190, 380, 50); tg.clip();
+    if (mw <= 380) tg.fillText(mt, x, 224); else { const L = mw + 60, o = (performance.now() / 1000 * 60) % L; tg.fillText(mt, x - o, 224); tg.fillText(mt, x - o + L, 224); } tg.restore();
+    const s = Math.floor((performance.now() - J.debut) / 1000); police(34, true); tg.fillStyle = AV.a; tg.fillText(String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"), x, 288); }
   tTdb.needsUpdate = true;
 }
 
@@ -935,7 +959,7 @@ function boucle(t) {
     queue.forEach((g, i) => { g.rotation.y = Math.sin(t / 700 + i * 0.6) * 0.18; g.rotation.x = -0.12; });
     for (let i = nuages.length - 1; i >= 0; i--) { const sp = nuages[i]; sp.userData.v += dt; sp.scale.setScalar(8 + sp.userData.v * 22); sp.position.y += dt * 4; sp.material.opacity = Math.max(0, 1 - sp.userData.v / 2.2); if (sp.userData.v > 2.2) { scene.remove(sp); sp.material.dispose(); nuages.splice(i, 1); } }
     ciel.uniforms.t.value = t / 1000;
-    etalon.uniforms.t.value = (t || 0) / 1000 % 100; composer.render();
+    etalon.uniforms.t.value = (t || 0) / 1000 % 100; tete.updateWorldMatrix(true, false); racineCab.matrix.copy(tete.matrixWorld); racineCab.matrixWorldNeedsUpdate = true; composer.render();
   } catch (err) { console.error(err); }
   requestAnimationFrame(boucle);
 }
