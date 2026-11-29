@@ -504,7 +504,7 @@ class GTAOPass extends Pass {
 
 			cache.set( object, object.visible );
 
-			if ( object.isPoints || object.isLine ) object.visible = false;
+			if ( object.isPoints || object.isLine || object.isSprite ) object.visible = false; // Kabine : les fumées (sprites) restent hors de l'occlusion ambiante
 
 		} );
 
