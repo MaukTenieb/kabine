@@ -819,11 +819,14 @@ function prepareHydre() { if (tetesHydre.length) return;
     g.position.set(cote * (4 + rang * 2.2), 40, 16 - rang * 5); g.rotation.z = -cote * 0.1 * rang; corps.add(g); tetesHydre.push(g); } }
 /* modèles sculptés (Hunyuan3D 2.1, d'après les planches lutteur, colosse, hydre) : maillage unique, lié à l'ossature procédurale
    — chaque os du modèle suit une articulation existante (tronc, cou, tête, mâchoire, cinq vertèbres de queue, hanches, genoux) ; poids par distance aux segments */
-const MODELES = { lutteur: "modeles/lutteur.bin", colosse: "modeles/colosse.bin", hydre: "modeles/hydre.bin" }, MOD = {}, HANCHES0 = pattes.map(p => p.hanche.position.clone()), COU0 = cou.position.clone();
+/* options par planche : tête à droite sur la planche (retourne), échelle, pattes absentes */
+const MODELES = Object.fromEntries(["lutteur", "colosse", "hydre", "amphibie", "drake", "griffon", "wyverne", "wyrm", "squelette", "volant", "salamandre", "regenere"].map(id => [id, "modeles/" + id + ".bin"]));
+const OPT_M = { volant: { retourne: true, echelle: 0.62 }, salamandre: { retourne: true }, regenere: { retourne: true }, wyrm: { pattes: false } }, MOD = {}, HANCHES0 = pattes.map(p => p.hanche.position.clone()), COU0 = cou.position.clone();
 let modeleVu = null, cachesM = [];
 async function chargeModele(id) { const b = await fetch(MODELES[id]).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }); const h = new DataView(b), nv = h.getUint32(0, true), ni = h.getUint32(4, true);
   const lo = [0, 1, 2].map(i => h.getFloat32(8 + i * 4, true)), k = [0, 1, 2].map(i => h.getFloat32(20 + i * 4, true)), q = new Uint16Array(b.slice(32, 32 + nv * 6)), pos = new Float32Array(nv * 3);
   for (let i = 0; i < nv * 3; i++) pos[i] = lo[i % 3] + q[i] * k[i % 3];
+  { let hy = 0; for (let i = 1; i < nv * 3; i += 3) hy = Math.max(hy, pos[i]); const o = OPT_M[id] || {}, e = (o.echelle || 1) * Math.min(1, 62 / hy); for (let i = 0; i < nv; i++) { let x = pos[i * 3], z = pos[i * 3 + 2]; if (o.retourne) { x = -x; z = -20 - z; } pos[i * 3] = x * e; pos[i * 3 + 1] *= e; pos[i * 3 + 2] = (z - 52) * e + 52; } }
   const idx = nv < 65536 ? new Uint16Array(b.slice(32 + nv * 6, 32 + nv * 6 + ni * 2)) : new Uint32Array(b.slice(32 + nv * 6, 32 + nv * 6 + ni * 4));
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
   /* UV en projection par face dominante : la peau se répète tous les 18 m, sans étirement */
@@ -831,7 +834,7 @@ async function chargeModele(id) { const b = await fetch(MODELES[id]).then(r => {
     if (ax >= ay && ax >= az) { uv[i * 2] = z * E; uv[i * 2 + 1] = y * E; } else if (ay >= az) { uv[i * 2] = x * E; uv[i * 2 + 1] = z * E; } else { uv[i * 2] = x * E; uv[i * 2 + 1] = y * E; } }
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   /* hanches recalées sur les pieds du modèle ; cou recalé à la hauteur de la nuque */
-  const H = lo[1] + 65535 * k[1], bas = [[], [], [], []], nuque = []; for (let i = 0; i < nv; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (y < H * 0.12) bas[(x < 0 ? 0 : 1) + (z > -2 ? 0 : 2)].push([x, z]); if (z > 22 && z < 32 && Math.abs(x) < 8) nuque.push(y); }
+  let H = 0; for (let i = 1; i < nv * 3; i += 3) H = Math.max(H, pos[i]); const bas = [[], [], [], []], nuque = []; for (let i = 0; i < nv; i++) { const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2]; if (y < H * 0.12) bas[(x < 0 ? 0 : 1) + (z > -2 ? 0 : 2)].push([x, z]); if (z > 22 && z < 32 && Math.abs(x) < 8) nuque.push(y); }
   const hanches = bas.map((l, j) => l.length ? [l.reduce((a, v) => a + v[0], 0) / l.length, l.reduce((a, v) => a + v[1], 0) / l.length] : [HANCHES0[j].x, HANCHES0[j].z]);
   const ordre = [0, 1, 2, 3].map(j => { const p0 = HANCHES0[j]; return (p0.x < 0 ? 0 : 1) + (p0.z > 0 ? 0 : 2); });
   MOD[id] = { g, hanches: ordre.map(o => hanches[o]), couY: nuque.length ? nuque.reduce((a, v) => a + v, 0) / nuque.length + 4 : COU0.y };
@@ -848,16 +851,17 @@ function lieModele(id) { const m = MOD[id]; if (m.mesh) return m.mesh;
   const pa = m.g.attributes.position, nv = pa.count, si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), v = new THREE.Vector3(), t = new THREE.Vector3(), ab = new THREE.Vector3();
   const hancheY = Math.min(...pattes.map(p => P(p.hanche).y)) + 3;
   for (let i = 0; i < nv; i++) { v.fromBufferAttribute(pa, i); let b1 = 0, d1 = 1e9, b2 = 0, d2 = 1e9;
-    for (const [o, a, b] of seg) { if (o >= 9 && v.y > hancheY) continue; if (o >= 4 && o <= 8 && v.z > -16) continue; if (o === 3 && (v.z < P(tetM).z || v.y > P(machoire).y)) continue;
+    for (const [o, a, b] of seg) { if (o >= 9 && (v.y > hancheY || (OPT_M[id] || {}).pattes === false)) continue; if (o >= 4 && o <= 8 && v.z > -16) continue; if (o === 3 && (v.z < P(tetM).z || v.y > P(machoire).y)) continue;
       ab.subVectors(b, a); const u = clamp(t.subVectors(v, a).dot(ab) / ab.lengthSq(), 0, 1), d = t.copy(a).addScaledVector(ab, u).distanceTo(v);
       if (d < d1) { b2 = b1; d2 = d1; b1 = o; d1 = d; } else if (d < d2) { b2 = o; d2 = d; } }
     const w1 = 1 / (d1 * d1 + 4), w2 = d2 < 1e8 ? 1 / (d2 * d2 + 4) : 0; si.set([b1, b2, 0, 0], i * 4); sw.set([w1 / (w1 + w2), w2 / (w1 + w2), 0, 0], i * 4); }
   m.g.setAttribute("skinIndex", new THREE.BufferAttribute(si, 4)); m.g.setAttribute("skinWeight", new THREE.BufferAttribute(sw, 4));
   const os = art.map(a => { const b = new THREE.Bone(); a.add(b); return b; }); monstre.updateMatrixWorld(true);
-  const mesh = new THREE.SkinnedMesh(m.g, matPeau); mesh.castShadow = true; mesh.frustumCulled = false; mesh.userData.modele = true; corps.add(mesh); corps.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(os));
+  const mat = matPeau.clone(); mat.onBeforeCompile = matPeau.onBeforeCompile; mat.customProgramCacheKey = () => "modele"; const mesh = new THREE.SkinnedMesh(m.g, mat); mesh.castShadow = true; mesh.frustumCulled = false; mesh.userData.modele = true; corps.add(mesh); corps.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(os));
   art.forEach((a, i) => a.rotation.copy(rot[i])); corps.quaternion.copy(q0); m.mesh = mesh; return mesh; }
 function modeleSculpte(f) { cachesM.forEach(o => o.visible = true); cachesM = []; Object.values(MOD).forEach(m => { if (m.mesh) m.mesh.visible = false; }); modeleVu = null;
-  if (!MOD[f] || M?.type === "colonie") { poseModele(null); return; } const mesh = lieModele(f); poseModele(MOD[f]); mesh.visible = true; modeleVu = f;
+  if (!MOD[f] || M?.type === "colonie") { poseModele(null); return; } if (M?.type === "volant") corps.scale.set(1, 1, 1); const mesh = lieModele(f); poseModele(MOD[f]); mesh.visible = true; modeleVu = f;
+  { const d = mesh.material; for (const k of ["map", "normalMap", "roughness", "metalness", "envMapIntensity"]) d[k] = matPeau[k]; d.color.copy(matPeau.color); d.normalScale.copy(matPeau.normalScale); d.emissive.setHex(0); d.emissiveMap = null; d.needsUpdate = true; }
   corps.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.modele && o !== pointFaible && o.visible && !o.isSprite && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.visible = false; cachesM.push(o); } }); }
 Object.keys(MODELES).forEach(id => chargeModele(id).catch(() => {}));
 const LUEURS = {};
