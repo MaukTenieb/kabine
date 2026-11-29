@@ -80,7 +80,8 @@ const repliPeau = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#3a3d32"; 
 const repliFacade = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#4a4d50"; g.fillRect(0, 0, w, h); for (let y = 8; y < h; y += 32) for (let x = 8; x < w; x += 32) { g.fillStyle = Math.random() < (nuit ? .25 : .05) ? "#e9c46a" : "#1d2228"; g.fillRect(x, y, 16, 18); } });
 const repliSol = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#26292c"; g.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
 const nrm = (n, r) => { const t = loader.load(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); return t; };
-const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliPeau), tFacade = tex("facade", [1, 3], repliFacade), tSol = tex("sol", [60, 60], repliSol);
+const tPeauAmph = tex("peau_amphibie", [2, 2], repliPeau), tPeauCol = tex("peau_colosse", [2, 2], repliPeau), tPeauVol = tex("peau_volant", [2, 2], repliPeau);
+const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliPeau), tFacade = tex("facades", [1, 1], repliFacade), tSol = tex("sol", [60, 60], repliSol);
 
 /* ================= ciel ================= */
 {
@@ -91,7 +92,7 @@ const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliP
     fragmentShader: "uniform vec3 h;uniform vec3 b;uniform float t;uniform vec3 sd;uniform float nuit;varying vec3 p;float hs(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 q){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*ns(q);q*=2.03;a*=0.5;}return v;}void main(){float y=p.y;float k=clamp(y*2.2+0.1,0.0,1.0);vec3 c=mix(b,h,k);float s=max(dot(p,sd),0.0);c+=vec3(1.0,0.75,0.5)*pow(s,40.0)*(1.0-nuit)*0.8+vec3(1.0,0.6,0.35)*pow(s,6.0)*0.25*(1.0-nuit);if(y>0.0){vec2 q=p.xz/(y+0.12)*1.6+vec2(t*0.01,0.0);float n=smoothstep(0.45,0.85,fbm(q));vec3 nc=mix(b*0.9,vec3(1.0,0.85,0.7),0.35*(1.0-nuit));c=mix(c,nc,n*0.75*smoothstep(0.0,0.25,y));}if(nuit>0.5&&y>0.1){float st=step(0.9985,hs(floor(p.xz/(y+0.2)*300.0)));c+=vec3(st)*0.8;}gl_FragColor=vec4(c,1.0);}" });
   const dome = new THREE.Mesh(geo, mat); scene.add(dome); window.__ciel = mat;
   /* jour et crépuscule : panorama photographique (pellicule inversible), répété en miroir pour effacer la couture */
-  if (!nuit) loader.load("tex/ciel.jpg", t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(3, 1.7); t.offset.set(0, -0.7);
+  if (!nuit) loader.load(["tex/ciel.jpg", "tex/ciel2.jpg", "tex/ciel3.jpg"][Math.floor(Math.random() * 3)], t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(3, 1.7); t.offset.set(0, -0.7);
     dome.material = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, color: crepu ? 0xffffff : 0xd6dde2 }); });
 }
 const ciel = window.__ciel;
@@ -111,13 +112,15 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const mat = new THREE.MeshStandardMaterial({ map: tFacade, roughness: 0.9, emissiveMap: nuit ? tFacade : null, emissive: nuit ? new THREE.Color(0x553a12) : new THREE.Color(0) });
   /* façades à l'échelle réelle : un panneau d'image = 36 m de large sur 40 m de haut, quelle que soit la taille de l'immeuble */
   mat.onBeforeCompile = sh => {
-    sh.vertexShader = "varying float vHaut, vToit;\n" + sh.vertexShader; sh.fragmentShader = "varying float vHaut, vToit;\n" + sh.fragmentShader;
+    sh.vertexShader = "attribute vec2 aVar;\nvarying float vHaut, vToit; varying vec2 vCase;\n" + sh.vertexShader; sh.fragmentShader = "varying float vHaut, vToit; varying vec2 vCase;\n" + sh.fragmentShader;
+    const atlas = m => `vec2 uA = (fract(vMapUv) * 0.994 + 0.003 + vCase) * 0.5; vec4 ${m} = textureGrad(map, uA, dFdx(vMapUv) * 0.5, dFdy(vMapUv) * 0.5);`;
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", atlas("sampledDiffuseColor") + " diffuseColor *= sampledDiffuseColor;\n#include <map_fragment>").replace("#include <map_fragment>", "").replace("#include <emissivemap_fragment>", "#ifdef USE_EMISSIVEMAP\n" + atlas("emC") + " totalEmissiveRadiance *= emC.rgb;\n#endif");
     /* crasse au pied des immeubles, toits en bitume sombre */
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 16.0, vHaut)) * (vToit > 0.5 ? 0.32 : 1.0);");
     sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
     vec4 wq = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vec3 nq = normalize(mat3(instanceMatrix) * objectNormal);
-    vMapUv = abs(nq.y) > 0.5 ? vec2(0.02, 0.02) : vec2((abs(nq.x) > 0.5 ? wq.z : wq.x) / 36.0, wq.y / 40.0);
-    vHaut = wq.y; vToit = nq.y;
+    vMapUv = abs(nq.y) > 0.5 ? vec2(0.02, 0.02) : vec2((abs(nq.x) > 0.5 ? wq.z : wq.x) / (30.0 + aVar.y * 12.0), wq.y / 40.0) + vec2(aVar.x, floor(aVar.y * 3.0) / 3.0);
+    vHaut = wq.y; vToit = nq.y; vCase = vec2(floor(fract(aVar.x * 7.3) * 2.0), floor(fract(aVar.y * 5.1) * 2.0));
     #ifdef USE_EMISSIVEMAP
     vEmissiveMapUv = vMapUv;
     #endif`); };
@@ -142,6 +145,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     if (nToit < NT) { p.set(x + (rnd() - .5) * tw * 0.4, top, z + (rnd() - .5) * td * 0.4); s.set(4 + rnd() * 5, 2.5 + rnd() * 3, 4 + rnd() * 5); m.compose(p, q, s); toits.setMatrixAt(nToit++, m); }
     if (rnd() < 0.35 && nCuve < NT) { p.set(x + (rnd() - .5) * tw * 0.5, top, z + (rnd() - .5) * td * 0.5); s.set(1, 1, 1); m.compose(p, q, s); cuves.setMatrixAt(nCuve++, m); }
   }
+  { const av = new Float32Array(N * 2); for (let i = 0; i < N * 2; i++) av[i] = rnd(); box.setAttribute("aVar", new THREE.InstancedBufferAttribute(av, 2)); }
   villes.count = k; scene.add(villes); toits.count = nToit; cuves.count = nCuve; scene.add(toits, cuves);
   villes.castShadow = villes.receiveShadow = toits.castShadow = cuves.castShadow = true;
   /* repères d'échelle humaine : lampadaires de 12 m tous les 20 m, voitures, pylônes de 45 m */
@@ -150,8 +154,20 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const tetes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.4, 0.6).translate(0.8, 12, 0), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: nuit || crepu ? 0xffc070 : 0x000000, emissiveIntensity: 2 }), nL);
   for (let i = 0; i < nL; i++) { const a = i / nL * Math.PI * 2; m.compose(new THREE.Vector3(Math.cos(a) * 318, 0, Math.sin(a) * 318 - 250), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI), new THREE.Vector3(1, 1, 1)); lampe.setMatrixAt(i, m); tetes.setMatrixAt(i, m); }
   scene.add(lampe, tetes);
-  const voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.5, 4.5).translate(0, 0.75, 0), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), 30);
-  for (let i = 0; i < 30; i++) { const a = rnd() * Math.PI * 2, r = 150 + rnd() * 150; m.compose(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r - 250), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(i, m); voit.setColorAt(i, new THREE.Color().setHSL(rnd(), 0.35, 0.35)); }
+  /* voitures garées le long des rues, gabarit européen 4,2 × 1,8 m, couleurs de parc automobile réel */
+  const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV);
+  const COUL = [0x8a8d90, 0x1d1f22, 0xe6e6e2, 0x6f1d1b, 0x2a3a52, 0x9b9b8f, 0x3f4a3a, 0xb8b2a4];
+  let nv = 0; for (let tries = 0; nv < NV && tries < 6000; tries++) { const rue = rnd() < 0.5, gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, cote = rnd() < .5 ? -1 : 1;
+    const x = rue ? gx * 70 + 35 + cote * 8 : along, z = rue ? along : gx * 70 + 35 + cote * 8; if (Math.hypot(x, z + 250) < 340) continue;
+    m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rue ? 0 : Math.PI / 2), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
+  voit.count = nv;
+  /* arbres d'alignement : tronc et houppier, 9 à 14 m */
+  const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.4, 4, 5).translate(0, 2, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
+  const houp = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1).translate(0, 1, 0), new THREE.MeshStandardMaterial({ color: 0x3d4630, roughness: 0.95 }), NA);
+  let na = 0; for (let tries = 0; na < NA && tries < 4000; tries++) { const gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, x = rnd() < .5 ? gx * 70 + 35 + 12 : along, z = x === along ? gx * 70 + 35 + 12 : along;
+    if (Math.hypot(x, z + 250) < 340) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
+    m.compose(new THREE.Vector3(x, 3.4 * hs, z), q, new THREE.Vector3(3.2 * hs, 3.6 * hs, 3.2 * hs)); houp.setMatrixAt(na++, m); }
+  tronc.count = houp.count = na; houp.castShadow = true; scene.add(tronc, houp);
   voit.castShadow = true; scene.add(voit);
   for (const [px, pz] of [[-260, -420], [240, -90]]) { const py = new THREE.Group(); py.position.set(px, 0, pz);
     for (const [ax, az] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 46, 4), mGris); l.position.set(ax * 0.6, 23, az * 0.6); l.rotation.set(az * -0.012, 0, ax * 0.012); py.add(l); }
@@ -251,7 +267,11 @@ for (const sx of [-1, 1]) {
 
 /* ================= le lutteur quadrupède ================= */
 const matPeau = new THREE.MeshStandardMaterial({ map: tPeau, normalMap: nrm("n_peau", 2), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.55, metalness: 0.05, color: 0xf4f0e4 });
-matPeau.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0,0.0,1.0))), 3.0); \n#include <dithering_fragment>'); };
+matPeau.onBeforeCompile = sh => {
+  sh.vertexShader = "varying vec3 vPosO, vNrmO;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPosO = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vNrmO = normal;");
+  sh.fragmentShader = "varying vec3 vPosO, vNrmO;\n" + sh.fragmentShader.replace("#include <map_fragment>", `vec3 bw = pow(abs(normalize(vNrmO)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+    vec4 tp = texture2D(map, vPosO.zy / 8.0) * bw.x + texture2D(map, vPosO.xz / 8.0) * bw.y + texture2D(map, vPosO.xy / 8.0) * bw.z; diffuseColor *= tp;`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0,0.0,1.0))), 3.0); \n#include <dithering_fragment>'); };
 const monstre = new THREE.Group(); scene.add(monstre);
 const corps = new THREE.Group(); monstre.add(corps);
 const ell = (rx, ry, rz, x, y, z, parent = corps, mat = matPeau) => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), mat); e.scale.set(rx, ry, rz); e.position.set(x, y, z); parent.add(e); return e; };
@@ -302,8 +322,8 @@ ell(6, 2.5, 10, 0, -1.5, 6, machoire);
 /* os et cornes en ivoire patiné, comme sur les planches de profil */
 const matOs = new THREE.MeshStandardMaterial({ color: 0x8f846c, roughness: 0.75, metalness: 0, normalMap: matPeau.normalMap, normalScale: new THREE.Vector2(0.3, 0.3) });
 /* corne recourbée vers l'arrière : trois segments effilés qui s'inclinent l'un après l'autre */
-const corne = (x) => { let par = tetM, r = 2.2; const g0 = new THREE.Group(); g0.position.set(x, 5, 1); g0.rotation.set(-0.5, 0, x * 0.05); tetM.add(g0); par = g0;
-  for (let i = 0; i < 3; i++) { const L = 5.5 - i, c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, L, 10).translate(0, L / 2, 0), matOs); c.castShadow = true; par.add(c); const nx = new THREE.Group(); nx.position.y = L; nx.rotation.x = -0.45; c.add(nx); par = nx; r *= 0.62; }
+const corne = (x) => { let par = tetM, r = 2.2; const g0 = new THREE.Group(); g0.position.set(x, 5, 1); g0.rotation.set(0.15, 0, x * 0.09); tetM.add(g0); par = g0;
+  for (let i = 0; i < 3; i++) { const L = 5.5 - i, c = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, L, 10).translate(0, L / 2, 0), matOs); c.castShadow = true; par.add(c); const nx = new THREE.Group(); nx.position.y = L; nx.rotation.x = 0.38; c.add(nx); par = nx; r *= 0.62; }
   const pt = new THREE.Mesh(new THREE.ConeGeometry(r, 3, 10).translate(0, 1.5, 0), matOs); par.add(pt); };
 corne(-4); corne(4);
 /* dents en os le long de la mâchoire, visibles quand elle s'ouvre */
@@ -313,7 +333,9 @@ const oeil = x => { const o = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8),
 oeil(-4.5); oeil(4.5);
 /* plaque dorsale : losange de 8 × 6 m, 0,6 m d'épaisseur, arêtes biseautées (ostéoderme) */
 const PLAQUE = (() => { const f = new THREE.Shape(); f.moveTo(0, -1); f.lineTo(3, 1.5); f.lineTo(0.4, 7); f.lineTo(-3, 1.8); f.lineTo(0, -1); const g = new THREE.ExtrudeGeometry(f, { depth: 0.6, bevelEnabled: true, bevelThickness: 0.3, bevelSize: 0.3, bevelSegments: 2 }); g.translate(0, 0, -0.3); g.computeVertexNormals(); return g; })();
-const plaques = []; for (let i = 0; i < 7; i++) { const hh = 8 - Math.abs(i - 3) * 1.1, c = new THREE.Mesh(PLAQUE.clone().scale(hh / 8, hh / 8, 1), matOs); c.rotation.y = Math.PI / 2; c.castShadow = true; c.position.set(0, 51.5 - Math.abs(i - 3) * 0.8, 20 - i * 7); corps.add(c); plaques.push(c); }
+const epines = [];
+const plaques = []; for (let i = 0; i < 7; i++) { const hh = 8 - Math.abs(i - 3) * 1.1, c = new THREE.Mesh(PLAQUE.clone().scale(hh / 8, hh / 8, 1), matOs); c.rotation.y = Math.PI / 2; c.castShadow = true; c.position.set(0, 51.5 - Math.abs(i - 3) * 0.8, 20 - i * 7); corps.add(c); plaques.push(c);
+  const ep = new THREE.Mesh(new THREE.ConeGeometry(1.5, 5.5 - Math.abs(i - 3) * 0.5, 12).translate(0, 2.4, 0), matOs); ep.position.set(0, 50.5 - Math.abs(i - 3) * 0.8, 20 - i * 7); ep.rotation.x = -0.25; ep.castShadow = true; ep.visible = false; corps.add(ep); epines.push(ep); }
 /* queue d'un seul tenant : tube effilé à squelette (six os), la peau plie aux articulations */
 const queue = []; {
   const L = 54, g = new THREE.CylinderGeometry(1, 1, L, 24, 42, false), pa = g.attributes.position, v = new THREE.Vector3(), si = [], sw = [];
@@ -388,6 +410,8 @@ const Son = {
   laser() { if (this.joue("laser", 1)) return; this.ton(118, 0.8, "square", 0.22, -30); this.ton(236, 0.8, "sawtooth", 0.08, -60); this.bruit(0.8, 3200, 0.25, 0.9); this.bruit(0.25, 300, 0.5, 0.7); }
 };
 
+{ const pm = Son.pasMonstre.bind(Son), cr = Son.cri.bind(Son), retard = () => M ? Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) / 343 * 1000 : 0;
+  Son.pasMonstre = k => setTimeout(() => pm(k), retard()); Son.cri = () => setTimeout(cr, retard()); }
 /* ================= état du jeu ================= */
 const keys = {};
 let nuitN = 1;
@@ -398,6 +422,9 @@ function nouveau() {
         pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0 };
   const type = ["lutteur", "colosse", "volant", "amphibie", "colonie"][(nuitN - 1) % 5], colosse = type === "colosse", volant = type === "volant";
   monstre.scale.setScalar(colosse ? 1.6 : type === "colonie" ? 0.75 : 1); monstre.position.y = 0; matPeau.color.setHex(colosse ? 0x9fa8b0 : volant ? 0xb8a490 : type === "amphibie" ? 0x7f9c84 : type === "colonie" ? 0xc4ab78 : 0x9c988a);
+  /* amphibie, d'après les planches : peau mouillée photographiée, luisante ; crête d'épines courtes au lieu des plaques ; tête plus large et plus plate */
+  const amph = type === "amphibie"; matPeau.map = amph ? tPeauAmph : colosse ? tPeauCol : volant ? tPeauVol : tPeau; matPeau.needsUpdate = true; matPeau.roughness = amph ? 0.22 : 0.55; if (amph) matPeau.color.setHex(0xd8dccc);
+  const epinesDos = type === "lutteur" || amph; plaques.forEach((c, i) => { c.visible = !epinesDos; }); epines.forEach(e => { e.visible = epinesDos; e.scale.setScalar(amph ? 0.45 : 1); }); tetM.scale.set(amph ? 1.3 : 1, amph ? 0.72 : 1, 1);
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
   M = { type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -520), cap: 0, hp: 2400 + (nuitN - 1) * 700, hpMax: 2400 + (nuitN - 1) * 700, etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
   essaim.forEach(e => e.g.visible = false);
