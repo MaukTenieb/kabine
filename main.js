@@ -101,7 +101,8 @@ composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), tactile ? 0.5 : 0.65, 0.5, 0.96);
 /* occlusion ambiante (GTAO) : contact des pieds au sol, plis de peau, recoins de la cabine — sur ordinateur seulement */
 const passeCab = new RenderPass(sceneCab, camera); passeCab.clear = false; passeCab.clearDepth = true;
-if (!tactile) { const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 6, distanceExponent: 1.4, thickness: 4, scale: 1.2 }); ao.blendIntensity = 0.85; composer.addPass(ao); }
+let aoPass = null;
+if (!tactile) { const ao = new GTAOPass(scene, camera, innerWidth, innerHeight); aoPass = ao; ao.updateGtaoMaterial({ radius: 6, distanceExponent: 1.4, thickness: 4, scale: 1.2 }); ao.blendIntensity = 0.85; composer.addPass(ao); }
 composer.addPass(passeCab); composer.addPass(bloom); composer.addPass(new OutputPass());
 /* étalonnage de pellicule inversible des années 1970 : ombres froides, hautes lumières chaudes, contraste en S,
    saturation retenue, grain animé, aberration chromatique en bord de cadre, vignettage */
@@ -237,11 +238,13 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rue ? 0 : Math.PI / 2), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
   voit.count = nv;
   /* arbres d'alignement : tronc et houppier, 9 à 14 m */
-  const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.4, 4, 5).translate(0, 2, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
-  const houp = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1).translate(0, 1, 0), new THREE.MeshStandardMaterial({ color: 0x3d4630, roughness: 0.95 }), NA);
+  const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
+  const houp = new THREE.InstancedMesh((() => { /* houppier en lobes : trois masses soudées, bord déchiqueté, plus sombre dessous */ const g = new THREE.IcosahedronGeometry(1, 3), pa = g.attributes.position, v = new THREE.Vector3(), col = [];
+    for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const lobe = 1 + 0.28 * Math.sin(v.x * 4.1 + 1) * Math.sin(v.z * 3.7) + 0.22 * Math.sin(v.y * 5.3 + v.x * 2) + 0.12 * Math.sin(v.x * 13 + v.z * 11 + v.y * 7); v.multiplyScalar(lobe); if (v.y < -0.2) v.y = -0.2 - (v.y + 0.2) * 0.35; pa.setXYZ(i, v.x, v.y, v.z); const k = 0.55 + 0.45 * clamp((v.y + 0.4) / 1.4, 0, 1); col.push(k, k, k); }
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g.translate(0, 1.1, 0); })(), new THREE.MeshStandardMaterial({ color: 0x2f3a26, roughness: 0.95, vertexColors: true, flatShading: false }), NA);
   let na = 0; for (let tries = 0; na < NA && tries < 4000; tries++) { const gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, x = rnd() < .5 ? gx * 70 + 35 + 12 : along, z = x === along ? gx * 70 + 35 + 12 : along;
     if (false) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
-    m.compose(new THREE.Vector3(x, 3.4 * hs, z), q, new THREE.Vector3(3.2 * hs, 3.6 * hs, 3.2 * hs)); houp.setMatrixAt(na++, m); }
+    m.compose(new THREE.Vector3(x, 4.2 * hs, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.3), new THREE.Vector3(3.6 * hs, 3.2 * hs, 3.6 * hs)); houp.setMatrixAt(na++, m); }
   tronc.count = houp.count = na; houp.castShadow = true; scene.add(tronc, houp);
   voit.castShadow = true; scene.add(voit);
   for (const [px, pz] of [[-260, -420], [240, -90]]) { const py = new THREE.Group(); py.position.set(px, 0, pz);
@@ -409,7 +412,7 @@ matPeau.onBeforeCompile = sh => {
   sh.vertexShader = "varying vec3 vPosO, vNrmO;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n vPosO = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz)); vNrmO = normal;");
   sh.fragmentShader = "varying vec3 vPosO, vNrmO;\n" + sh.fragmentShader.replace("#include <map_fragment>", `vec3 bw = pow(abs(normalize(vNrmO)), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
     vec4 tp = texture2D(map, vPosO.zy / 8.0) * bw.x + texture2D(map, vPosO.xz / 8.0) * bw.y + texture2D(map, vPosO.xy / 8.0) * bw.z; diffuseColor *= tp;`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0,0.0,1.0))), 3.0); \n#include <dithering_fragment>'); };
+  sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'float rim = pow(1.0 - abs(dot(normalize(vNormal), vec3(0.0,0.0,1.0))), 3.0); gl_FragColor.rgb += rim * vec3(0.62, 0.52, 0.40) * 0.55 * (0.4 + 0.6 * smoothstep(-0.2, 0.6, normalize(vNormal).y));\n#include <dithering_fragment>'); };
 const monstre = new THREE.Group(); scene.add(monstre);
 const corps = new THREE.Group(); monstre.add(corps); let troncM;
 const ell = (rx, ry, rz, x, y, z, parent = corps, mat = matPeau) => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), mat); e.scale.set(rx, ry, rz); e.position.set(x, y, z); parent.add(e); return e; };
@@ -548,12 +551,14 @@ for (const [k, fichiers, add] of [["pus", ["v_pus0.jpg", "v_pus1.jpg"], 1], ["gi
   const tx = fichiers.map(tfx); tx.forEach(t => { t.wrapT = THREE.ClampToEdgeWrapping; });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, HV), new THREE.MeshBasicMaterial({ map: tx[0], transparent: true, opacity: 0, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending }));
   m.position.set(0, YV, ZF - 0.01); m.visible = false; cab.add(m); TRACES[k] = { m, tx }; }
-function trace(k, v) { const T = TRACES[k]; if (VT[k] < 0.05) { T.m.material.map = T.tx[Math.floor(Math.random() * T.tx.length)]; T.m.scale.x = Math.random() < .5 ? -1 : 1; } VT[k] = Math.min(1, VT[k] + v); }
+function trace(k, v) { const T = TRACES[k]; if (VT[k] < 0.05) { T.m.material.map = T.tx[Math.floor(Math.random() * T.tx.length)]; T.sx = Math.random() < .5 ? -1 : 1; T.ox = (Math.random() - .5) * 2; T.oy = (Math.random() - .3); } VT[k] = Math.min(1, VT[k] + v); }
 function majTraces(dt) { VT.pus = Math.max(0, VT.pus - dt * 0.035); VT.givre = Math.max(0, VT.givre - dt * 0.03); VT.elec = Math.max(0, VT.elec - dt * 0.22); VT.suie = Math.max(0, VT.suie - dt * 0.012);
   for (const k in TRACES) { const m = TRACES[k].m; let o = VT[k]; if (k === "elec") o *= 0.55 + 0.45 * Math.random(); if (k === "givre") o = Math.min(0.8, o * 1.2);
-    m.visible = o > 0.01; m.material.opacity = k === "suie" ? o : o * 0.85; if (k === "pus") m.material.map.offset.y = (1 - VT.pus) * 0.25; } }
+    { const T = TRACES[k], sc = k === "elec" ? 1 : 0.42 + 0.58 * clamp(VT[k] * 1.25, 0, 1); m.scale.set((T.sx || 1) * sc, sc, 1); m.position.set((T.ox || 0) * W2 * (1 - sc), YV + (T.oy || 0) * HV * (1 - sc), ZF - 0.01); }
+    m.visible = o > 0.01; m.material.opacity = k === "suie" ? o * 0.7 : o * 0.85; if (k === "suie") m.material.color.setHex(0x6a5644); if (k === "pus") m.material.map.offset.y = (1 - VT.pus) * 0.25; } }
 function lavage() { if (VT.pus + VT.suie + VT.givre > 0.1) ticket("Vapeur sur la vitre : rincée, dégivrée."); VT.pus = VT.suie = VT.givre = 0; J.gelR = 0; }
 /* jets : quinze sprites du museau vers le point visé au départ ; un pas de côté suffit à l'esquiver */
+const lueurMenace = new THREE.PointLight(0xff3a1c, 0, 70, 1.6); tetM.add(lueurMenace); lueurMenace.position.set(0, 2, 20);
 const jets = [], lumGorge = new THREE.PointLight(0xffffff, 0, 90, 2); tetM.add(lumGorge); lumGorge.position.set(0, -2, 16);
 const COUL = { pus: 0x4dffc0, feu: 0xff7a2a, elec: 0xb9a8ff, glace: 0x9fd8ff };
 function lanceJet(type) { const from = tetM.localToWorld(new THREE.Vector3(0, -2, 18)), to = new THREE.Vector3(); camera.getWorldPosition(to);
@@ -1065,7 +1070,7 @@ function majMissiles(dt) {
     const cible = new THREE.Vector3(); if (M.faible > 0) pointFaible.getWorldPosition(cible); else { corps.getWorldPosition(cible); cible.y += 38 * monstre.scale.x; }
     const vers = cible.clone().sub(u.m.position), d = vers.length(), vit = Math.min(120, 30 + u.t * 140);
     u.v.lerp(vers.normalize().multiplyScalar(vit), 1 - Math.exp(-(u.t > 0.35 ? 6 : 0.5) * dt)); u.m.position.addScaledVector(u.v, dt); u.m.lookAt(u.m.position.clone().add(u.v));
-    u.fum -= dt; if (u.fum <= 0 && u.t > 0.25) { u.fum = 0.04; const sp = new THREE.Sprite(fumee(0xa8a39a)); sp.position.copy(u.m.position); sp.scale.setScalar(3); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 1.5, 1.2 + Math.random(), (Math.random() - .5) * 1.5), t: 0, d: 2.6, vap: true, s0: 3, g: 1.4 + Math.random() * 0.6, o0: 0.75, rot: (Math.random() - .5) * 0.6 }; scene.add(sp); etins.push(sp); }
+    u.fum -= dt; if (u.fum <= 0 && u.t > 0.12) { u.fum = 0.022; const gris = u.t < 0.6 ? 0xd8d2c8 : 0x9c968c; const sp = new THREE.Sprite(fumee(gris)); sp.position.copy(u.m.position); sp.scale.setScalar(5.5); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 2.4, 0.8 + Math.random() * 1.4, (Math.random() - .5) * 2.4), t: 0, d: 4.5 + Math.random() * 1.5, vap: true, s0: 5.5, g: 2.4 + Math.random() * 1.2, o0: 0.9, rot: (Math.random() - .5) * 0.5 }; scene.add(sp); etins.push(sp); }
     if (d < 9 * monstre.scale.x || u.t > 6 || M.etat === "mort") { scene.remove(u.m); vols.splice(i, 1); if (M.etat === "mort") continue;
       etincelles(u.m.position, 22); poussiere(u.m.position); Son.impact(); J.secousse += 0.5;
       const dg = M.faible > 0 ? 210 : 70; M.hp -= dg; if (M.faible > 0) { M.flinch = 1; gel = 0.05; }
@@ -1376,6 +1381,7 @@ function majMonstre(dt) {
   M.flinch = Math.max(0, (M.flinch || 0) - dt * 2.5); cou.rotation.x = lerp(cou.rotation.x, M.etat === "menace" ? 0.35 : M.etat === "recul" ? -0.25 : 0, dt * 3) - M.flinch * 0.05; if (M.type !== "colosse") corps.rotation.x = -M.flinch * 0.08;
   machoire.rotation.x = M.etat === "menace" || M.etat === "charge" ? 0.35 + Math.sin(performance.now() / 90) * 0.05 : 0.05;
   pointFaible.material.emissiveIntensity = M.faible > 0 ? 0.55 + Math.sin(performance.now() / 110) * 0.35 : 0;
+  lueurMenace.intensity = M.etat === "menace" ? 9000 * (0.6 + 0.4 * Math.sin(performance.now() / 70)) : 0;
   const pasIdx = Math.floor(M.gait * 2);
   if (pasIdx !== M.dernPas && M.vit > 3) { M.dernPas = pasIdx; { const pf = new THREE.Vector3(); pattes[pasIdx % 4].pied.getWorldPosition(pf); poussiere(pf); } const k = clamp(1 - dist / 600, 0.05, 1); Son.pasMonstre(k); J.secousse += k * 0.5; seisPic(k * (M.etat === "charge" ? 60 : 30)); }
 }
@@ -1566,6 +1572,8 @@ function boucle(t) {
   /* fluidité : résolution adaptative, vise 55 images par seconde et plus */
   moyDt = moyDt * 0.95 + dtr * 0.05;
   if (t - dernAjust > 1500) { dernAjust = t; const pr = renderer.getPixelRatio(), max = Math.min(matchMedia("(pointer:coarse)").matches ? 1.5 : 2, devicePixelRatio || 1);
+    /* budget 16,7 ms : on coupe d'abord l'occlusion ambiante (la passe la plus chère sur puce intégrée), puis on baisse la définition */
+    if (moyDt > 1 / 45 && aoPass && aoPass.enabled) { aoPass.enabled = false; moyDt = 1 / 55; }
     const npr = moyDt > 1 / 45 ? Math.max(0.6, pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); taille(); } }
   if (ralenti > 0) ralenti -= dtr;
   let dt = dtr * (ralenti > 0 ? 0.3 : 1); if (gel > 0) { gel -= dtr; dt = 0; }

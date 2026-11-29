@@ -85,7 +85,9 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 .tete{justify-content:center!important}.tete svg{width:min(18vmin,110px);height:auto}.signe,#nomM{display:none!important}
 .vign{width:min(40vw,220px);aspect-ratio:16/9;object-fit:cover;border-radius:6px;border:1px solid #3a2f25}
 .palm summary{gap:10px;color:#ffe3a0}.palm summary svg{width:28px;height:28px}.palm ol{list-style:none;padding:0}.palm li{display:flex;align-items:center;gap:10px;margin:6px 0;color:#ffe3a0}.palm li img,.palm li>svg{width:64px;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
-.ennemi.ic svg{aspect-ratio:16/9!important;padding:6% 30%;box-sizing:border-box}.ennemi{align-self:start}#inscrire.fait{outline:2px solid #ffa726}
+.ennemi.ic svg{aspect-ratio:16/9!important;padding:6% 30%;box-sizing:border-box}.ennemi{align-self:start}/* cartes : même tirage pour toutes les planches (fond, chaleur, vignetage) */
+.ennemi:not(.ic){position:relative}.ennemi:not(.ic) img{filter:saturate(.72) contrast(1.08) sepia(.18) brightness(.92)}.ennemi:not(.ic)::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 28px 6px rgba(20,14,8,.75);border-radius:inherit}
+#inscrire.fait{outline:2px solid #ffa726}
 </style>
 </head>
 <body>
