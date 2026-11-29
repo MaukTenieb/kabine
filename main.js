@@ -317,6 +317,12 @@ const tdb = document.createElement("canvas"); tdb.width = TDB_W; tdb.height = TD
 const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpace; tTdb.anisotropy = 8; tTdb.generateMipmaps = false; tTdb.minFilter = THREE.LinearFilter;
 const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
 ecranTdb.position.set(0, -0.91, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
+/* téléphone en portrait : la dalle panoramique se replie en deux rangées (zones 1 à 4 en haut, 5 à 7 en bas), même dessin, mêmes proportions */
+const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW; tdbP.height = TDB_H * 2; const tgP = tdbP.getContext("2d");
+const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorSpace; tTdbP.anisotropy = 8; tTdbP.generateMipmaps = false; tTdbP.minFilter = THREE.LinearFilter;
+const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, EC_H * 2); let tdbPortrait = false;
+function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; ecranTdb.material.map = p ? tTdbP : tTdb; ecranTdb.material.needsUpdate = true;
+  ecranTdb.children.forEach(c => { if (c.geometry && c.geometry.type === "PlaneGeometry") c.geometry = ecranTdb.geometry; }); ecranTdb.scale.setScalar(p ? 0.62 : 1); ecranTdb.position.y = p ? -0.78 : -0.91; }
 { const verre = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
   verre.position.z = 0.004; ecranTdb.add(verre);
   const cadre = new THREE.Mesh(boiteUV(EC_W + 0.16, EC_H + 0.14, 0.07), matAnod); cadre.position.z = -0.04; ecranTdb.add(cadre);
@@ -846,7 +852,7 @@ function nouveau() {
   ruines.forEach(u => { u.tombe = false; u.k = 1; u.g.scale.y = 1; u.g.rotation.z = 0; });
   fissures = []; dessinFissures(); seis = []; tickets = []; J.debut = performance.now();
   ticket(nuitN === 1 ? "QG : lutteur quadrupède signalé au nord, dans la cité." : type === "colosse" ? "QG : nuit " + nuitN + ". Un colosse, deux fois plus haut. Recule quand il se cabre." : type === "volant" ? "QG : nuit " + nuitN + ". Un volant. Il pique sur la vitre : pas de côté." : type === "colonie" ? "QG : nuit " + nuitN + ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières." : type === "amphibie" ? "QG : nuit " + nuitN + ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté." : "QG : nuit " + nuitN + ". Un lutteur plus lourd, plus rapide.");
-  ticket("QG : " + M.nom + " — " + M.filiation + "."); annonceNom(M.nom, M.filiation);
+  ticket("QG : " + M.nom + " — " + M.filiation + ".");
 }
 
 /* ================= messages ================= */
@@ -855,9 +861,46 @@ function dateRep(d) { const MO = ["vendémiaire", "brumaire", "frimaire", "nivô
   const sext = y => y < 20 ? (y === 3 || y === 7 || y === 11 || y === 15) : (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) && y % 4000 !== 0);
   let n = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1792, 8, 22)) / 864e5), y = 1; for (;;) { const l = sext(y) ? 366 : 365; if (n < l) break; n -= l; y++; }
   const j = n % 30 + 1; return j + " " + MO[Math.floor(n / 30)] + " " + y; }
+function repJour(d) { const [j, mo] = dateRep(d).split(" "); return { j: +j, m: ["vendémiaire", "brumaire", "frimaire", "nivôse", "pluviôse", "ventôse", "germinal", "floréal", "prairial", "messidor", "thermidor", "fructidor", "sansculottides"].indexOf(mo) }; }
 function annonceNom(n, f) { let e = document.getElementById("nomM"); if (!e) { e = document.createElement("div"); e.id = "nomM"; e.setAttribute("aria-live", "polite"); document.body.appendChild(e); }
   if (e.dataset.n === n && performance.now() - (+e.dataset.t || 0) < 4000) return; e.dataset.n = n; e.dataset.t = performance.now(); e.innerHTML = `<b></b><i></i>`; e.firstChild.textContent = n; e.lastChild.textContent = f; e.classList.remove("vu"); void e.offsetWidth; e.classList.add("vu"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("vu"), 4200); }
-function ticket(t) { if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
+/* ================= pictogrammes : zéro écriture dans la cabine et les menus (Mauk Tenieb, 29 nov. 2026) =================
+   tracés SVG 24 × 24, communs au DOM (vitre, menus) et au tableau de bord (Path2D) */
+const PIC = {
+  loin: "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4", cou: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v6M12 17v6M1 12h6M17 12h6",
+  corps: "M12 2l2.5 6.5L21 7l-4.5 5L21 17l-6.5-1.5L12 22l-2.5-6.5L3 17l4.5-5L3 7l6.5 1.5z", recule: "M12 3v17M6 14l6 6 6-6", cote: "M3 12h17M14 6l6 6-6 6",
+  charge: "M5 4l7 7 7-7M5 12l7 7 7-7", saut: "M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3", avance: "M12 20V5M6 11l6-6 6 6", vapeur: "M8 21c0-3 3-3 3-6s-3-3-3-6M14 21c0-3 3-3 3-6s-3-3-3-6M18 6c0-1.5 1.5-1.5 1.5-3",
+  pus: "M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12M10 15h.01M14 17h.01", givre: "M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2 3-2M9 20l3-2 3 2",
+  elec: "M13 2L4 14h7l-1 8 9-12h-7z", feu: "M12 2c5 5 7 9 4 14a5 5 0 0 1-8 0c-3-5-1-9 4-14z", choc: "M3 3l6 5-3 4 6 3-2 6M21 3l-5 6 4 3-6 2 2 7",
+  patte: "M10 2v7l-3 5v8M14 2v7l1 3M17 15l1 7M14 13l4-2", repousse: "M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5M12 8v4l3 2",
+  saisie: "M6 11V6a1.5 1.5 0 0 1 3 0v5M9 10V4a1.5 1.5 0 0 1 3 0v6M12 10V5a1.5 1.5 0 0 1 3 0v6M15 11V7a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L6 15",
+  lame: "M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2", missile: "M5 19l9-9M14 10l4-6 2 2-6 4zM4 14l2 2M8 18l2 2",
+  laser: "M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 12h12M17 8l4 4-4 4", abattu: "M4 4l16 16M20 4L4 20", baril: "M6 4h12v16H6zM6 9h12M6 15h12",
+  garde: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z", radio: "M12 13v8M8 21h8M5.6 6.6a9 9 0 0 0 0 12.7M18.4 6.6a9 9 0 0 1 0 12.7M8.5 9.5a5 5 0 0 0 0 7M15.5 9.5a5 5 0 0 1 0 7",
+  feinte: "M4 18c4-12 8 4 12-8l4-4M16 6h4v4", air: "M12 3v10M8 7l4-4 4 4M3 18c3-2 6 2 9 0s6 2 9 0", chute: "M8 3h8v6H8zM5 13l14 6M7 21h10",
+  surchauffe: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM19 3v6M19 12v.01", releve: "M12 21V8M7 13l5-5 5 5M8 3h8", cautere: "M12 2c5 5 7 9 4 14a5 5 0 0 1-8 0c-3-5-1-9 4-14zM6 22h12",
+  poing: "M6 9h12v9H6zM8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9", robot: "M8 3h8v6H8zM6 9h12v7H6zM9 16v5M15 16v5",
+  plante: "M5 19c0-8 6-14 14-14 0 8-6 14-14 14zM5 19l8-8", animal: "M7 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M17 10a2 2 0 1 0 0-4a2 2 0 1 0 0 4M10 6a2 2 0 1 0 0-4a2 2 0 1 0 0 4M14 6a2 2 0 1 0 0-4a2 2 0 1 0 0 4M12 11c-4 0-6 4-6 7a3 3 0 0 0 6 0a3 3 0 0 0 6 0c0-3-2-7-6-7z",
+  outil: "M14 3l7 7-3 3-7-7zM12 8L3 17l4 4 9-9", soleil: "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5",
+  nuage: "M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z", pluie: "M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 14zM8 17l-1 3M12 17l-1 3M16 17l-1 3",
+  neige: "M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 14zM8 18h.01M12 20h.01M16 18h.01", brume: "M3 8h18M5 12h14M3 16h18M7 20h10",
+  orage: "M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 14zM12 14l-2 4h4l-2 4", lune: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  coupe: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8", etoile: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
+  souris: "M8 6a4 4 0 0 1 8 0v10a4 4 0 0 1-8 0zM12 2v6", glisse: "M9 11V5a2 2 0 0 1 4 0v6l4 1c1.5.4 2 1.6 2 3l-1 6H9l-4-5 1.5-1.5L9 16M3 4h4M3 4l2-2M3 4l2 2",
+  cabine: "M3 7c3-3 15-3 18 0l-2 9c-4 2-10 2-14 0zM7 8l1 6M17 8l-1 6"
+};
+/* chaque message du jeu devient un signe sur la vitre : rouge = danger, ambre = ouverture, blanc = état */
+const SIGNES = [[/trop loin/, "loin", "b"], [/^QG/, "radio", "b"], [/cou à découvert|cou offert|cou s'abaisse|lâche prise|Impact sur le cou|Laser au cou/, "cou", "a"], [/[Pp]atte brisée|Impact sur la patte/, "patte", "a"], [/Patte arrachée|patte a repoussé|cou repousse/, "repousse", "r"],
+  [/cautéris/, "cautere", "a"], [/agrippe/, "saisie", "r"], [/Prise desserrée/, "saisie", "a"], [/Lame/, "lame", "a"], [/issile/, "missile", "b"], [/s'effondre|abattue/, "abattu", "a"], [/Réserve/, "baril", "r"], [/garde|Bouclier/, "garde", "b"], [/Feinte/, "feinte", "r"],
+  [/En l'air/, "air", "b"], [/Chute/, "chute", "r"], [/relevé/, "releve", "b"], [/Surchauffe|Brûlure/, "surchauffe", "r"], [/[Pp]us|gorge s'allume en vert/, "pus", "r"], [/[Gg]ivre|gèle/, "givre", "r"], [/Décharge|Arcs/, "elec", "r"], [/rougeoie/, "feu", "r"],
+  [/Laser|faisceau/, "laser", "b"], [/Vapeur|Vannes/, "vapeur", "b"], [/[Rr]ecule|Recul/, "recule", "r"], [/pas de côté|bouillonne/, "cote", "r"], [/[Cc]harge|bondir|ramasse|pique|se dresse/, "charge", "r"], [/Impact :|gueule claque|Coup de queue|serres|Retombée/, "choc", "r"], [/Impact sur le corps|biais|glisse|frôle|côté|vide|manque|s'éteint|retombe/, "corps", "b"]];
+const COUL_S = { r: "#ff4636", a: "#ffa726", b: "#e9edf0" }, signesH = [];
+const svgP = (k, c = "currentColor", w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
+function signe(t) { const e = SIGNES.find(([re]) => re.test(t)); if (!e) return; const [, k, c] = e;
+  if (signesH[0] && signesH[0].k === k && performance.now() - signesH[0].t < 900) return; signesH.unshift({ k, c, t: performance.now() }); signesH.length = Math.min(signesH.length, 4);
+  let el = document.getElementById("signe"); if (!el) { el = document.createElement("div"); el.id = "signe"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
+  el.innerHTML = svgP(k, COUL_S[c], 2.2); el.classList.remove("vu"); void el.offsetWidth; el.classList.add("vu"); }
+function ticket(t) { signe(t); if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
 
 /* ================= collisions cabine / monstre =================
    méthode du skill physics-tuning : sphères de collision, séparation à chaque pas, test sans affichage qui échoue en cas de traversée.
@@ -1351,6 +1394,7 @@ function picto(x, y, f, coul = AV.g) { tg.save(); tg.translate(x, y); tg.strokeS
 const P_FEU = () => { tg.moveTo(0, -13); tg.bezierCurveTo(11, -3, 9, 6, 0, 12); tg.bezierCurveTo(-9, 6, -11, -3, 0, -13); tg.stroke(); };
 const P_EAU = () => { tg.moveTo(0, -13); tg.quadraticCurveTo(10, 2, 0, 12); tg.quadraticCurveTo(-10, 2, 0, -13); tg.stroke(); };
 const P_LASER = () => { tg.arc(-9, 0, 5, 0, 7); tg.moveTo(-4, 0); tg.lineTo(14, 0); tg.moveTo(9, -5); tg.lineTo(14, 0); tg.lineTo(9, 5); tg.stroke(); };
+function pic(k, x, y, t, coul, lw = 5) { tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 24, t / 24); tg.strokeStyle = coul; tg.lineWidth = lw * 24 / t; tg.lineCap = tg.lineJoin = "round"; tg.stroke(new Path2D(PIC[k])); tg.restore(); }
 try { document.fonts.load("28px 'B612'"); document.fonts.load("28px 'B612 Mono'"); } catch (e) {}
 function dessineTdb() {
   tg.fillStyle = AV.f; tg.fillRect(0, 0, TDB_W, TDB_H);
@@ -1358,12 +1402,12 @@ function dessineTdb() {
   tg.fillStyle = "rgba(255,255,255,0.018)"; for (let y = 0; y < TDB_H; y += 4) tg.fillRect(0, y, TDB_W, 1);
   ZONES.forEach(([a, b], i) => cadreZone(a, b, (i === 4 && J.arret > 0 && (performance.now() / 250 | 0) % 2) || (i === 1 && J.ch > 90)));
   /* 1. structure : silhouette du robot, chaque partie à sa couleur d'état */
-  { const x0 = 165, y0 = 62; tg.lineWidth = 10; tg.lineCap = "round";
+  { const x0 = 200, y0 = 62; tg.lineWidth = 10; tg.lineCap = "round";
     const tr = (v, f) => { tg.strokeStyle = etat(v); tg.beginPath(); f(); tg.stroke(); };
     tr(J.cabine, () => tg.rect(x0 - 22, y0, 44, 34)); tr(J.structure, () => tg.rect(x0 - 38, y0 + 46, 76, 90));
     tr(J.bras, () => { tg.moveTo(x0 - 50, y0 + 54); tg.lineTo(x0 - 78, y0 + 128); tg.moveTo(x0 + 50, y0 + 54); tg.lineTo(x0 + 78, y0 + 128); });
     tr(J.jambes, () => { tg.moveTo(x0 - 20, y0 + 150); tg.lineTo(x0 - 28, y0 + 212); tg.moveTo(x0 + 20, y0 + 150); tg.lineTo(x0 + 28, y0 + 212); });
-    police(40, true); tg.fillStyle = etat(J.structure); tg.textAlign = "center"; tg.fillText(Math.round(J.structure) + "%", x0, 304); tg.textAlign = "left"; }
+    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0 - 110, 286, 220, 22); tg.fillStyle = etat(J.structure); tg.fillRect(x0 - 108, 288, 216 * clamp(J.structure / 100, 0, 1), 18); }
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
   { const x = 360, w = 420;
     picto(x + 18, 58, P_FEU); const k = clamp(J.ch / 100, 0, 1);
@@ -1371,12 +1415,11 @@ function dessineTdb() {
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(x + 46, 42, (w - 48) * k, 32);
     tg.fillStyle = AV.r; tg.fillRect(x + 44 + (w - 44) * 0.9, 34, 3, 48);
     for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(x + 44 + (w - 44) * i / 10, 78, 2, i % 5 ? 8 : 16); }
-    police(38, true); tg.fillStyle = AV.b; tg.fillText(String(Math.round(J.ch)).padStart(3, " ") + "°", x + w - 110, 128);
     picto(x + 18, 170, P_LASER, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g);
     const pret = J.laserT <= 0 ? 1 : 1 - J.laserT / LASER.recharge;
     tg.strokeStyle = AV.g; tg.strokeRect(x + 44, 154, w - 44, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(x + 46, 156, (w - 48) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
-    picto(x + 18, 252, P_EAU, J.eau ? AV.c : AV.r);
-    for (let i = 0; i < 8; i++) { tg.strokeStyle = AV.g; tg.strokeRect(x + 44 + i * 47, 236, 38, 32); if (i < J.eau) { tg.fillStyle = AV.c; tg.fillRect(x + 48 + i * 47, 240, 30, 24); } } }
+    pic("baril", x + 18, 252, 30, J.eau ? AV.a : AV.r, 4);
+    for (let i = 0; i < 8; i++) { tg.strokeStyle = AV.g; tg.strokeRect(x + 44 + i * 47, 236, 38, 32); if (i < J.eau) { tg.fillStyle = "#c8781e"; tg.fillRect(x + 48 + i * 47, 240, 30, 24); tg.fillStyle = "#1a0f06"; tg.fillRect(x + 48 + i * 47, 240, 30, 9); } } }
   /* 3. assiette : horizon artificiel, la maquette penche avec l'équilibre ; barre de relevage en cas de chute */
   { const cx = 1040, cy = 160, R = 120, a = clamp(J.eq, -1, 1) * 0.6 + (J.chute ? 1.1 : 0);
     tg.save(); tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.clip();
@@ -1392,7 +1435,9 @@ function dessineTdb() {
     for (let i = 0; i < 36; i++) { const an = i * Math.PI / 18; tg.beginPath(); tg.moveTo(cx + Math.sin(an) * R, cy - Math.cos(an) * R); tg.lineTo(cx + Math.sin(an) * (R - (i % 9 ? 7 : 16)), cy - Math.cos(an) * (R - (i % 9 ? 7 : 16))); tg.stroke(); }
     tg.fillStyle = AV.b; tg.beginPath(); tg.moveTo(cx, cy - 16); tg.lineTo(cx - 9, cy + 10); tg.lineTo(cx + 9, cy + 10); tg.fill();
     const coul = d < PORTEE_POING ? AV.r : d < LASER.portee ? AV.a : AV.c; tg.fillStyle = coul; tg.beginPath(); tg.arc(cx + Math.sin(rel) * (R - 4), cy - Math.cos(rel) * (R - 4), 12, 0, 7); tg.fill();
-    police(46, true); tg.fillStyle = coul; tg.textAlign = "center"; tg.fillText(d + " m", cx, 278); tg.textAlign = "left";
+    { const x0 = 1300, w = 300, y = 252, E = 520, px = v => x0 + w * Math.min(v, E) / E; tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0, y - 12, w, 24);
+      tg.fillStyle = "rgba(255,70,54,.35)"; tg.fillRect(x0 + 1, y - 11, px(PORTEE_POING) - x0, 22); tg.fillStyle = "rgba(255,167,38,.18)"; tg.fillRect(px(PORTEE_POING), y - 11, px(LASER.portee) - px(PORTEE_POING), 22);
+      tg.fillStyle = coul; tg.beginPath(); tg.moveTo(px(d), y - 16); tg.lineTo(px(d) - 11, y - 34); tg.lineTo(px(d) + 11, y - 34); tg.fill(); tg.fillRect(px(d) - 2, y - 12, 4, 24); }
     for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.b; tg.fillRect(1290 + i * 12, 296, 6, 12); } }
   /* 5. sismographe : trace verte sur grille */
   { const x = 1660, w = 380, y = 30, h = 260; tg.strokeStyle = "#13261b"; tg.lineWidth = 1;
@@ -1400,29 +1445,42 @@ function dessineTdb() {
     for (let i = 0; i <= 10; i++) { tg.beginPath(); tg.moveTo(x + i * w / 10, y); tg.lineTo(x + i * w / 10, y + h); tg.stroke(); }
     tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 3; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
   /* 6. messages : le plus récent en blanc, les autres s'éteignent ; ligne trop longue : défilement sur place */
-  { const x = 2080, w = 540; police(40, true); tg.save(); tg.beginPath(); tg.rect(x, 20, w, TDB_H - 40); tg.clip();
-    tickets.slice(0, 4).forEach((t, i) => { t = L(t.slice(6)); tg.fillStyle = i ? AV.g : AV.b; tg.globalAlpha = 1 - i * 0.12; const tw = tg.measureText(t).width, y = 76 + i * 68;
-      if (tw <= w - 10) tg.fillText(t, x, y); else { const L = tw + 80, o = (performance.now() / 1000 * 70) % L; tg.fillText(t, x - o, y); tg.fillText(t, x - o + L, y); } });
-    tg.restore(); tg.globalAlpha = 1; }
+  { const now = performance.now(); signesH.forEach((g, i) => { const age = (now - g.t) / 1000; tg.globalAlpha = Math.max(0.18, 1 - i * 0.25 - Math.max(0, age - 6) * 0.1);
+      const t = i ? 92 : 190, x = i ? 2470 : 2220, y = i ? 70 + (i - 1) * 96 : TDB_H / 2; pic(g.k, x, y, t, i ? AV.g : COUL_S[g.c], i ? 5 : 8); }); tg.globalAlpha = 1; }
   /* 7. heure, date, ciel réel du joueur, durée du combat */
-  { const now = new Date(), x = 2670, jours = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-    police(92, true); tg.fillStyle = AV.b; tg.fillText(String(now.getHours()).padStart(2, "0") + ((now.getSeconds() % 2) ? ":" : " ") + String(now.getMinutes()).padStart(2, "0"), x, 112);
-    police(40); tg.fillStyle = AV.c; tg.fillText(dateRep(now), x, 170);
-    tg.fillStyle = AV.b; police(36); const mt = meteoTxt, mw = tg.measureText(mt).width; tg.save(); tg.beginPath(); tg.rect(x, 190, 380, 50); tg.clip();
-    if (mw <= 380) tg.fillText(mt, x, 224); else { const L = mw + 60, o = (performance.now() / 1000 * 60) % L; tg.fillText(mt, x - o, 224); tg.fillText(mt, x - o + L, 224); } tg.restore();
-    const s = Math.floor((performance.now() - J.debut) / 1000); police(42, true); tg.fillStyle = AV.a; tg.fillText(String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"), x, 288); }
+  { const now = new Date(), cx = 2715, cy = 160, R = 100, h = now.getHours() % 12 + now.getMinutes() / 60, mi = now.getMinutes() + now.getSeconds() / 60, sec = Math.floor((performance.now() - J.debut) / 1000);
+    tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; tg.lineWidth = i % 3 ? 3 : 7; tg.beginPath(); tg.moveTo(cx + Math.sin(a) * (R - 4), cy - Math.cos(a) * (R - 4)); tg.lineTo(cx + Math.sin(a) * (R - (i % 3 ? 16 : 26)), cy - Math.cos(a) * (R - (i % 3 ? 16 : 26))); tg.stroke(); }
+    const aig = (a, l, lw, c) => { tg.strokeStyle = c; tg.lineWidth = lw; tg.beginPath(); tg.moveTo(cx, cy); tg.lineTo(cx + Math.sin(a) * l, cy - Math.cos(a) * l); tg.stroke(); };
+    aig(h * Math.PI / 6, R * 0.52, 9, AV.b); aig(mi * Math.PI / 30, R * 0.8, 6, AV.b);
+    tg.strokeStyle = AV.a; tg.lineWidth = 8; tg.beginPath(); tg.arc(cx, cy, R + 14, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sec / 600) * Math.PI * 2); tg.stroke();
+    /* calendrier républicain : douze mois en anneau, le mois en cours éclairé, un point pour le jour ; au centre, l'emblème du jour (plante, animal les quintidis, outil les décadis) */
+    const rp = repJour(now), rx = 2915, ry = 104, rr = 50;
+    for (let m = 0; m < 12; m++) { tg.strokeStyle = m === rp.m ? AV.c : "#2a3238"; tg.lineWidth = 12; tg.beginPath(); tg.arc(rx, ry, rr, -Math.PI / 2 + m * Math.PI / 6 + 0.04, -Math.PI / 2 + (m + 1) * Math.PI / 6 - 0.04); tg.stroke(); }
+    { const a = -Math.PI / 2 + (rp.m + (rp.j - 0.5) / 30) * Math.PI / 6; tg.fillStyle = AV.b; tg.beginPath(); tg.arc(rx + Math.cos(a) * (rr + 16), ry + Math.sin(a) * (rr + 16), 7, 0, 7); tg.fill(); }
+    pic(rp.j % 10 === 0 ? "outil" : rp.j % 5 === 0 ? "animal" : "plante", rx, ry, 52, AV.c, 4);
+    pic(METEO.k, 2880, 250, 50, AV.b, 4);
+    if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(2915, 240, 56, 20); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2917, 242, 52 * clamp((METEO.t + 10) / 50, 0.04, 1), 18); } }
   tTdb.needsUpdate = true;
+  if (tdbPortrait) { tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H * 2); tgP.drawImage(tdb, 0, 0, TDB_PW, TDB_H, 0, 0, TDB_PW, TDB_H); tgP.drawImage(tdb, TDB_PW, 0, TDB_W - TDB_PW, TDB_H, (TDB_PW - (TDB_W - TDB_PW)) / 2, TDB_H, TDB_W - TDB_PW, TDB_H); tTdbP.needsUpdate = true; }
   majHud();
 }
 const hud = $("hud");
-function majHud() { if (!hud || !M) return; const d = Math.round(Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z)), pret = J.laserT <= 0 && J.laserC <= 0;
-  const pi = d => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  hud.innerHTML = `<span class="${d < PORTEE_POING ? "r" : ""}">${pi('<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>')}${d}</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${pi('<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>')}${Math.round(J.ch)}</span><span class="${pret ? "" : "e"}">${pi('<circle cx="5" cy="12" r="2.5"/><path d="M8 12h13M17 8l4 4-4 4"/>')}</span><span class="${J.eau ? "" : "r"}">${pi('<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>')}${J.eau}</span><span class="${J.mis ? "" : "e"}">${pi('<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>')}${J.mis ? J.mis : Math.ceil(J.misT) + "s"}</span>${J.epee > 0 ? `<span class="a">${pi('<path d="M14 3l7 0 0 7-10 10-4-4zM4 20l3-3"/>')}${Math.ceil(J.epee)}s</span>` : J.coups ? `<span class="e">${pi('<rect x="6" y="9" width="12" height="9" rx="3"/>')}${J.coups}/6</span>` : ""}${M.faible > 0 ? `<span class="r">${pi('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/>')}</span>` : ""}`; }
+function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.laserC <= 0;
+  const pi = k => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
+  const jg = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`, pts = (n, max) => `<b class="pt">${"<i></i>".repeat(Math.max(0, n))}${"<i class=v></i>".repeat(Math.max(0, max - n))}</b>`;
+  hud.innerHTML = `<span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${pi("surchauffe")}${jg(J.ch / 100, J.ch > 90 ? "#ff4636" : J.ch > 75 ? "#ffa726" : "#ffe3a0")}</span>`
+    + `<span class="${pret ? "" : "e"}">${pi("laser")}${pret ? "" : jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`
+    + `<span class="${J.eau ? "" : "r"}">${pi("baril")}${pts(J.eau, 8)}</span>`
+    + `<span class="${J.mis ? "" : "e"}">${pi("missile")}${J.mis ? pts(J.mis, nbMis()) : jg(1 - J.misT / (12 - 2 * prog.amel.missiles), "#ffe3a0")}</span>`
+    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / 25, "#ffa726")}</span>` : J.coups ? `<span class="e">${pi("poing")}${pts(J.coups, 6)}</span>` : "")
+    + (M.faible > 0 ? `<span class="r">${pi("cou")}</span>` : ""); }
 
 /* ================= météo réelle (hors page hébergée) ================= */
+const METEO = { k: "nuage", t: null };
 let meteoTxt = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop().replace(/_/g, " ");
 const CODES = { 0: "clair", 1: "peu nuageux", 2: "nuageux", 3: "couvert", 45: "brouillard", 51: "bruine", 61: "pluie faible", 63: "pluie", 71: "neige", 80: "averses", 95: "orage" };
-try { navigator.geolocation.getCurrentPosition(p => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude.toFixed(2)}&longitude=${p.coords.longitude.toFixed(2)}&current=temperature_2m,weather_code`).then(r => r.json()).then(j => { meteoTxt += ", " + Math.round(j.current.temperature_2m) + " °C, " + (CODES[j.current.weather_code] || "variable"); }).catch(() => {}), () => {}, { timeout: 8000 }); } catch (e) {}
+try { navigator.geolocation.getCurrentPosition(p => fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude.toFixed(2)}&longitude=${p.coords.longitude.toFixed(2)}&current=temperature_2m,weather_code`).then(r => r.json()).then(j => { const c = j.current.weather_code; METEO.t = Math.round(j.current.temperature_2m); METEO.k = c <= 1 ? "soleil" : c <= 3 ? "nuage" : c <= 48 ? "brume" : c >= 95 ? "orage" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "neige" : "pluie"; meteoTxt += ", " + Math.round(j.current.temperature_2m) + " °C, " + (CODES[j.current.weather_code] || "variable"); }).catch(() => {}), () => {}, { timeout: 8000 }); } catch (e) {}
 
 /* ================= écrans ================= */
 const carte = $("carte"), ecran = $("ecran");
@@ -1448,12 +1506,17 @@ const FORMES = [["hydre", "Hydre", "lutteur"], ["drake", "Drake", "lutteur"], ["
 const NOMS = Object.fromEntries([...ENNEMIS, ...FORMES].map(e => [e[0], e[1]]));
 let choixForme = null;
 let choix = "partie";
+/* clavier miniature : la touche à presser s'allume (position physique, valable en AZERTY comme en QWERTY) */
+const kb = lit => { let r = ""; [[0, 10], [1.5, 9], [3, 7]].forEach(([o, n], y) => { for (let i = 0; i < n; i++) { const on = lit.includes(y + ":" + i); r += `<rect x="${1 + o + i * 5}" y="${1 + y * 5}" width="4" height="4" rx=".6" fill="${on ? "#ffa726" : "none"}" stroke="${on ? "#ffa726" : "#6d6457"}" stroke-width=".6"/>`; } });
+  const on = lit.includes("sp"); return `<svg class="kb" viewBox="0 0 52 21" aria-hidden="true">${r}<rect x="13" y="16" width="22" height="4" rx=".6" fill="${on ? "#ffa726" : "none"}" stroke="${on ? "#ffa726" : "#6d6457"}" stroke-width=".6"/></svg>`; };
+const souris = clic => `<svg class="kb" viewBox="0 0 24 24" fill="none" stroke="#6d6457" stroke-width="1.4" aria-hidden="true"><path d="M7 7a5 5 0 0 1 10 0v9a5 5 0 0 1-10 0zM12 2v7M7 9h10"/>${clic ? `<path d="M7 9V7a5 5 0 0 1 5-5v7z" fill="#ffa726" stroke="#ffa726"/>` : `<path d="M2 12h3M19 12h3M12 22v-1" stroke="#ffa726"/>`}</svg>`;
+const etoiles = (score, nuit) => { const k = Math.round(5 * clamp(score / (1000 * (nuit || 1) + 1100), 0, 1)); return `<b class="et">${svgP("etoile", "#ffa726").repeat(k)}${svgP("etoile", "#4a4036").repeat(5 - k)}</b>`; };
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
-  const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${img ? "" : " ic"}${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 3v3L10.5 16.5l-3-3L18 3z"/><path d="M5.5 12.5l6 6M8.5 15.5l-4 4"/><circle cx="3.8" cy="20.2" r="1.3"/></svg>`}${img ? `<span>${nom}</span>` : ""}</button>`);
-  tirerLore(); tenirClavier = null; carte.innerHTML = `<div class="tete"><h1>${NOM}</h1></div><div class="choix">${carteE("partie", LANG === "fr" ? "Kampagne" : "Kampaign", null)}${carteE("aleatoire", "⚄", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
-  <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3"/></svg>${tactile ? "saut" : "V"}</div></div>
-  ${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}<p class="signe">un jeu KorhoBot · © Korhogo™ &amp; KorhoBot™</p>`;
+  const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${img ? "" : " ic"}${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15 5h.01M18 8h.01M19 3h.01"/></svg>`}</button>`);
+  tirerLore(); tenirClavier = null; carte.innerHTML = `<div class="tete" aria-label="${NOM}">${svgP("cabine", "#ffe3a0", 1.6)}</div><div class="choix">${carteE("partie", "Kampaign", null)}${carteE("aleatoire", "⚄", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  <div class="touches">${(tactile ? [["cou"], ["saut"], ["poing"], ["laser"], ["missile"], ["vapeur"]] : [["cou", souris(0)], ["recule", kb(["0:1"])], ["cote", kb(["1:0", "1:2"])], ["poing", souris(1)], ["laser", kb(["0:2"])], ["missile", kb(["sp"])], ["saut", kb(["2:3"])], ["vapeur", kb(["0:3"])]]).map(([k, t]) => `<div>${svgP(k === "recule" ? "avance" : k, k === "laser" ? "#e9a066" : k === "missile" ? "#c98a6a" : "#e3dccb")}${t || ""}</div>`).join("")}</div>
+  ${prog.palmares.length ? `<details class="palm"><summary aria-label="Hall of Fame">${svgP("coupe", "#ffe3a0")}<b class="pt">${"<i></i>".repeat(Math.min(prog.victoires, 30))}</b></summary><ol>${prog.palmares.map(x => `<li>${x.forme ? `<img src="${VARIANTES[x.forme] ? `img/c/${x.forme}-0.jpg` : `img/${x.forme}.jpg`}" alt="">` : svgP("robot", "#ffe3a0")}${etoiles(x.score, x.nuit)}<b class="pt">${"<i></i>".repeat(Math.min(x.nuit, 12))}</b></li>`).join("")}</ol></details>` : ""}`;
   /* 29 nov. 2026 (Mauk Tenieb) : zéro bouton d'allumage — un clic sur une carte lance la partie */
   requestAnimationFrame(() => teleprompteur(ecran));
   carte.querySelectorAll("[data-choix]").forEach(bt => bt.onclick = () => { choix = bt.dataset.choix; carte.querySelectorAll("[data-choix]").forEach(x => x.classList.toggle("fait", x === bt)); Son.init(); Son.relais(); const f = FORMES.find(e => e[0] === choix); choixForme = f ? f[0] : null; nuitN = choix === "partie" ? 1 : choix === "aleatoire" ? 1 + Math.floor(Math.random() * 5) : ENNEMIS.findIndex(e => e[0] === (f ? f[2] : choix)) + 1; ecran.classList.remove("titre"); demarrer(); });
@@ -1462,7 +1525,7 @@ function fin(gagne) {
   if (mode !== "combat") return; mode = "fin"; videJets(); document.exitPointerLock?.(); ecran.hidden = false;
   const sec = Math.round((performance.now() - J.debut) / 1000), mm = n => Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " s";
   const nomE = M.nom || NOMS[M.forme] || NOMS[M.type] || "Monstre", score = gagne ? 1000 * nuitN + Math.max(0, 600 - sec) + Math.round(J.structure) * 5 : Math.round((1 - M.hp / M.hpMax) * 500);
-  const partie = { d: new Date().toISOString().slice(0, 16).replace("T", " "), mode: choix, ennemi: nomE, nuit: nuitN, gagne, sec, structure: Math.round(J.structure), score };
+  const partie = { d: new Date().toISOString().slice(0, 16).replace("T", " "), mode: choix, ennemi: nomE, forme: M.forme, nuit: nuitN, gagne, sec, structure: Math.round(J.structure), score };
   prog.parties.unshift(partie); prog.parties.length = Math.min(prog.parties.length, 50);
   if (gagne) prog.victoires++;
   /* écosystème Insert Koin (même origine mauktenieb.github.io) : chaque victoire, quel que soit le jeu, rapporte une Koin, plafond 99 */
@@ -1476,21 +1539,22 @@ function fin(gagne) {
     P_TEMPS = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', P_STRUCT = '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', P_ETOILE = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     P_REJOUER = '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/>', P_LUNE = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', P_MENU = '<path d="M4 6h16M4 12h16M4 18h16"/>', P_COUPE = '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>',
     stat = (p, v) => `<span class="st">${ic(p, "#ffa726", 18)}${v}</span>`, mmss = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
-  carte.innerHTML = `<div class="bilan">${gagne ? ic(P_CROIX, "#ffa726", 44) : ic(P_ROBOT, "#c9302a", 44)}<h1>${nomE}</h1>${gagne ? "" : ic(P_DEBOUT, "#c9302a", 30)}</div><p class="stats">${stat(P_TEMPS, mmss(sec))}${gagne ? stat(P_STRUCT, Math.round(J.structure) + "%") : ""}${stat(P_ETOILE, score)}</p>`
-    + (gagne && prog.victoires === 3 ? `<p class="stats">${stat(P_STRUCT, "G")}</p>` : "")
-    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}" aria-label="${AMEL[k][0]} ${prog.amel[k] + 1}/3"><svg viewBox="0 0 24 24" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><span class="niv">${"●".repeat(prog.amel[k] + 1)}${"○".repeat(2 - prog.amel[k])}</span></button>`).join("")}</div>` : "")
-    + (entre ? `<div class="row"><input id="ini" maxlength="3" placeholder="AAA" aria-label="AAA" autocomplete="off"><button id="inscrire" aria-label="#${rang + 1}">${ic(P_COUPE)}<span>${rang + 1}</span></button></div>` : "")
-    + `<button class="tenir" id="re" aria-label="${choix === "partie" && gagne ? "+1" : "↻"}"><i></i>${choix === "partie" && gagne ? ic(P_LUNE, "#ffe3a0", 26) + "<span>" + (nuitN + 1) + "</span>" : ic(P_REJOUER, "#ffe3a0", 26)}</button><div class="row"><button id="menu" aria-label="☰">${ic(P_MENU)}</button></div>`;
+  const jgF = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`;
+  carte.innerHTML = `<div class="bilan" aria-label="${nomE}">${gagne ? ic(P_CROIX, "#ffa726", 44) : ic(P_ROBOT, "#c9302a", 44)}<img class="vign" src="${VARIANTES[M.forme] ? `img/c/${M.forme}-0.jpg` : `img/${M.forme || M.type}.jpg`}" alt="">${gagne ? "" : ic(P_DEBOUT, "#c9302a", 30)}</div><p class="stats">${stat(P_TEMPS, jgF(sec / 600, "#ffa726"))}${gagne ? stat(P_STRUCT, jgF(J.structure / 100, "#ffe3a0")) : ""}${etoiles(score, nuitN)}</p>`
+    + (gagne && prog.victoires === 3 ? `<p class="stats">${stat(P_STRUCT, kb(["1:4"]))}</p>` : "")
+    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}" aria-label="${AMEL[k][0]} ${prog.amel[k] + 1}/3"><svg viewBox="0 0 24 24" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><b class="pt niv">${"<i></i>".repeat(prog.amel[k] + 1)}${"<i class=v></i>".repeat(2 - prog.amel[k])}</b></button>`).join("")}</div>` : "")
+    + (entre ? `<div class="row"><button id="inscrire" aria-label="Hall of Fame">${ic(P_COUPE)}<b class="pt">${"<i></i>".repeat(10 - rang)}</b></button></div>` : "")
+    + `<button class="tenir" id="re" aria-label="${choix === "partie" && gagne ? "+1" : "↻"}"><i></i>${choix === "partie" && gagne ? ic(P_LUNE, "#ffe3a0", 26) + `<b class="pt">${"<i></i>".repeat(Math.min(nuitN + 1, 12))}</b>` : ic(P_REJOUER, "#ffe3a0", 26)}</button><div class="row"><button id="menu" aria-label="☰">${ic(P_MENU)}</button></div>`;
   let choisi = !(gagne && offres.length);
   carte.querySelectorAll("[data-amel]").forEach(bt => bt.onclick = () => { if (choisi) return; choisi = true; prog.amel[bt.dataset.amel]++; sauver(); carte.querySelectorAll("[data-amel]").forEach(x => x.classList.toggle("fait", x === bt)); Son.relais(); });
-  if (entre) $("inscrire").onclick = () => { const ini = ($("ini").value || "???").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "???"; prog.palmares.push(Object.assign({ ini }, partie)); prog.palmares.sort((a, b) => b.score - a.score); prog.palmares.length = Math.min(prog.palmares.length, 10); sauver(); $("inscrire").disabled = true; $("inscrire").innerHTML = "✓ " + ini; };
+  if (entre) $("inscrire").onclick = () => { if ($("inscrire").disabled) return; prog.palmares.push(Object.assign({}, partie)); prog.palmares.sort((a, b) => b.score - a.score); prog.palmares.length = Math.min(prog.palmares.length, 10); sauver(); $("inscrire").disabled = true; $("inscrire").classList.add("fait"); Son.relais(); };
   if (choix === "partie") { if (gagne) nuitN++; else nuitN = 1; }
   $("menu").onclick = () => allumage();
   tenir($("re"), () => { corps.rotation.z = 0; corps.position.y = 0; demarrer(); });
 }
 
 /* ================= boucle ================= */
-function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 50) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); }
+function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; plieTdb(w / h < 0.9); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 50) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); }
 new ResizeObserver(taille).observe(canvas);
 addEventListener("resize", taille); taille();
 let dern = performance.now(), acc = 0, gel = 0, ralenti = 0, rouge = 0;
