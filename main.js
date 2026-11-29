@@ -316,12 +316,14 @@ for (const sx of [-1, 1]) {
 bloc(8.8, 4.6, 0.3, 0, -0.4, 2.9); /* cloison arrière : aucune tranche ouverte, même tête tournée à fond sur écran 21:9 */
 /* pupitre : un seul écran panoramique dans un cadre d'aluminium anodisé, tourné vers l'œil (31° sous l'horizon, 2 m) */
 const TDB_W = 3072, TDB_H = 320, EC_W = 4.7, EC_H = 0.49;
-const tdb = document.createElement("canvas"); tdb.width = TDB_W; tdb.height = TDB_H; const tg = tdb.getContext("2d");
+/* définition de la dalle : moitié du dessin (1536 × 160 texels) ; le téléversement de la texture à pleine taille coûtait 55 ms par rafraîchissement sur carte intégrée (Radeon Vega 8, mesure du 30 nov. 2026) */
+const TDB_K = 0.5;
+const tdb = document.createElement("canvas"); tdb.width = TDB_W * TDB_K; tdb.height = TDB_H * TDB_K; const tg = tdb.getContext("2d");
 const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpace; tTdb.anisotropy = 8; tTdb.generateMipmaps = false; tTdb.minFilter = THREE.LinearFilter;
 const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
 ecranTdb.position.set(0, -0.91, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
 /* téléphone en portrait : la dalle panoramique se replie en deux rangées (zones 1 à 4 en haut, 5 à 7 en bas), même dessin, mêmes proportions */
-const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW; tdbP.height = TDB_H * 2; const tgP = tdbP.getContext("2d");
+const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = TDB_H * 2 * TDB_K; const tgP = tdbP.getContext("2d");
 const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorSpace; tTdbP.anisotropy = 8; tTdbP.generateMipmaps = false; tTdbP.minFilter = THREE.LinearFilter;
 const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, EC_H * 2); let tdbPortrait = false;
 function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; ecranTdb.material.map = p ? tTdbP : tTdb; ecranTdb.material.needsUpdate = true;
@@ -1457,9 +1459,10 @@ const P_LASER = () => { tg.arc(-9, 0, 5, 0, 7); tg.moveTo(-4, 0); tg.lineTo(14, 
 function pic(k, x, y, t, coul, lw = 5) { tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 24, t / 24); tg.strokeStyle = coul; tg.lineWidth = lw * 24 / t; tg.lineCap = tg.lineJoin = "round"; tg.stroke(new Path2D(PIC[k])); tg.restore(); }
 try { document.fonts.load("28px 'B612'"); document.fonts.load("28px 'B612 Mono'"); } catch (e) {}
 function dessineTdb() {
+  tg.setTransform(TDB_K, 0, 0, TDB_K, 0, 0);
   tg.fillStyle = AV.f; tg.fillRect(0, 0, TDB_W, TDB_H);
   /* fin quadrillage de dalle : on voit que c'est un écran */
-  tg.fillStyle = "rgba(255,255,255,0.018)"; for (let y = 0; y < TDB_H; y += 4) tg.fillRect(0, y, TDB_W, 1);
+  tg.fillStyle = "rgba(255,255,255,0.018)"; for (let y = 0; y < TDB_H; y += 8) tg.fillRect(0, y, TDB_W, 2);
   ZONES.forEach(([a, b], i) => cadreZone(a, b, (i === 4 && J.arret > 0 && (performance.now() / 250 | 0) % 2) || (i === 1 && J.ch > 90)));
   /* 1. structure : silhouette du robot, chaque partie à sa couleur d'état */
   { const x0 = 200, y0 = 62; tg.lineWidth = 10; tg.lineCap = "round";
@@ -1522,7 +1525,7 @@ function dessineTdb() {
     pic(METEO.k, 2880, 250, 50, AV.b, 4);
     if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(2915, 240, 56, 20); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2917, 242, 52 * clamp((METEO.t + 10) / 50, 0.04, 1), 18); } }
   tTdb.needsUpdate = true;
-  if (tdbPortrait) { tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H * 2); tgP.drawImage(tdb, 0, 0, TDB_PW, TDB_H, 0, 0, TDB_PW, TDB_H); tgP.drawImage(tdb, TDB_PW, 0, TDB_W - TDB_PW, TDB_H, (TDB_PW - (TDB_W - TDB_PW)) / 2, TDB_H, TDB_W - TDB_PW, TDB_H); tTdbP.needsUpdate = true; }
+  if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H * 2); tgP.drawImage(tdb, 0, 0, TDB_PW * k, TDB_H * k, 0, 0, TDB_PW, TDB_H); tgP.drawImage(tdb, TDB_PW * k, 0, (TDB_W - TDB_PW) * k, TDB_H * k, (TDB_PW - (TDB_W - TDB_PW)) / 2, TDB_H, TDB_W - TDB_PW, TDB_H); tTdbP.needsUpdate = true; }
   majHud();
 }
 const hud = $("hud");
