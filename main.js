@@ -294,7 +294,7 @@ const voyant = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), new THREE.M
 voyant.position.set(EC_W / 2 + 0.3, 0.26, 0.03); ecranTdb.add(voyant);
 const lampeCab = new THREE.PointLight(0xffd9a0, 1.6, 8); lampeCab.position.set(0, 1.0, -0.9); cab.add(lampeCab);
 /* bras du robot, visibles sous la vitre */
-const bras = [], oeilB = new THREE.Vector3(), visB = new THREE.Vector3(), cibleB = new THREE.Vector3();
+const epaules = [], bras = [], oeilB = new THREE.Vector3(), visB = new THREE.Vector3(), cibleB = new THREE.Vector3();
 for (const sx of [-1, 1]) {
   const g = new THREE.Group(); g.position.set(sx * 7, -8, -2); tete.add(g);
   const cyl = (r, L, mat) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 18), mat);
@@ -310,7 +310,12 @@ for (const sx of [-1, 1]) {
     const art = new THREE.Mesh(boiteUV(0.9, 0.5, 0.7), matAlu); art.position.set(-1.45 + i * 0.97, 1.15, -18.4); g.add(art); }
   const pouce = new THREE.Mesh(boiteUV(0.9, 1.0, 2.0), matSombre); pouce.position.set(-sx * 2.2, -0.4, -17.6); pouce.rotation.y = sx * 0.5; g.add(pouce);
   g.scale.setScalar(1.2); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData = { sx, ext: 0, garde: 0 }; bras.push(g);
+  { const ep = new THREE.Group(); ep.position.set(sx * 8.6, -7.5, 1.8); tete.add(ep);
+    const pau = new THREE.Mesh(new THREE.SphereGeometry(3.4, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.6), matTole); pau.scale.set(1, 0.8, 1.1); pau.position.y = 0.8; ep.add(pau);
+    const rot = cyl(2.2, 3.2, matAnod); rot.rotation.z = Math.PI / 2; ep.add(rot);
+    const haut = cyl(1.75, 1, matTole), verin = cyl(0.3, 1, matAlu), frette = cyl(2.0, 1.0, matAnod); [haut, verin, frette].forEach(m => { m.castShadow = true; tete.add(m); });
+    ep.traverse(o => { if (o.isMesh) o.castShadow = true; }); epaules.push({ ep, haut, verin, frette }); }
+  g.userData = { sx, ext: 0, garde: 0, k: epaules.length - 1 }; bras.push(g);
 }
 
 /* lance-missiles sur l'épaule droite : caisson de tôle, quatre tubes, ogives visibles */
@@ -472,11 +477,18 @@ const keys = {};
 let nuitN = 1;
 let mode = "allumage", J, M, tickets = [], seis = [], fissures = [];
 /* points de vie par type, réglés au joueur simulé : volant ×2,5 (19 s → visé 50 s), amphibie et colonie ×1,6 */
+/* progression : stockée dans le navigateur ; chaque victoire offre une amélioration au choix (3 niveaux par système) */
+const AMEL = { poing: ["Poing", "+25 % de dégâts par niveau"], blindage: ["Blindage", "−12 % de chocs par niveau"], refroid: ["Refroidissement", "−15 % de chaleur par niveau"], missiles: ["Missiles", "+2 tubes, −2 s de rechargement"], laser: ["Laser", "−0,8 s de rechargement, +60 m de portée"] };
+let prog = { victoires: 0, amel: { poing: 0, blindage: 0, refroid: 0, missiles: 0, laser: 0 }, parties: [], palmares: [] };
+try { const p = JSON.parse(localStorage.getItem("cabine-prog") || "null"); if (p) prog = Object.assign(prog, p, { amel: Object.assign(prog.amel, p.amel || {}) }); } catch (e) {}
+const sauver = () => { try { localStorage.setItem("cabine-prog", JSON.stringify(prog)); } catch (e) {} };
+const chaud = v => v * (1 - 0.15 * prog.amel.refroid), bouclier = () => prog.victoires >= 3, nbMis = () => 4 + 2 * prog.amel.missiles;
 const PV = { lutteur: 1, colosse: 0.9, volant: 2.5, amphibie: 1.4, colonie: 3 };
 function nouveau() {
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
   J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -0.25 : -0.13, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
-        pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: 4, misT: 0 }; ogives.forEach(o => o.visible = true);
+        pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: nbMis(), misT: 0 }; ogives.forEach(o => o.visible = true);
+  { const bg = document.querySelector('[data-k="garde"]'); if (bg) bg.hidden = !bouclier(); }
   const type = ["lutteur", "colosse", "volant", "amphibie", "colonie"][(nuitN - 1) % 5], colosse = type === "colosse", volant = type === "volant";
   monstre.scale.setScalar(colosse ? 1.6 : type === "colonie" ? 0.75 : 1); monstre.position.y = 0; matPeau.color.setHex(colosse ? 0x9fa8b0 : volant ? 0xb8a490 : type === "amphibie" ? 0x7f9c84 : type === "colonie" ? 0xc4ab78 : 0x9c988a);
   /* amphibie, d'après les planches : peau mouillée photographiée, luisante ; crête d'épines courtes au lieu des plaques ; tête plus large et plus plate */
@@ -567,7 +579,7 @@ function fissurer() {
 const peut = () => mode === "combat" && !J.chute && J.arret <= 0;
 function frapper() {
   if (!peut() || J.frappeT > 0 || J.garde) return;
-  J.frappeT = 0.55; J.frappeCote = -J.frappeCote; J.ch = Math.min(100, J.ch + 13); Son.bruit(0.6, 500, 0.3, 0.7);
+  J.frappeT = 0.55; J.frappeCote = -J.frappeCote; J.ch = Math.min(100, J.ch + chaud(13)); Son.bruit(0.6, 500, 0.3, 0.7);
   const t = performance.now() / 1000; J.dernFrappe = t;
 }
 function resoudreFrappe() {
@@ -579,7 +591,7 @@ function resoudreFrappe() {
   const corpsDist = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z);
   Son.coup(); J.secousse += 0.25;
   if (dist > 62) { ticket("Frappe dans le vide : trop loin."); J.eq += 0.2 * (J.ancre ? .3 : 1); return; }
-  let dg = 35 * (J.bras / 100);
+  let dg = 35 * (J.bras / 100) * (1 + 0.25 * prog.amel.poing);
   if (angle < 18 && M.faible > 0) { dg *= 16.3; ticket("Impact sur le cou."); M.etat = "recul"; M.t = Math.max(M.t, 0.6); gel = 0.11; J.secousse += 1.4; M.flinch = 1; etincelles(cible); Son.ton(55, 0.9, "square", 0.25, -25); }
   else if (angle < 30) { etincelles(cible, 5); ticket("Impact sur le corps."); { const k = 3 / (Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) || 1); M.pos.x += (M.pos.x - robot.position.x) * k; M.pos.z += (M.pos.z - robot.position.z) * k; } }
   else { ticket("Coup de biais, il glisse sur la peau."); dg *= 0.3; }
@@ -590,7 +602,7 @@ function resoudreFrappe() {
 /* ================= laser frontal =================
    portée 420 m, 0,45 s de charge visible et audible, 0,7 s de tir, 4 s de recharge, +30 de chaleur :
    l'arme des cibles hors de portée du poing (volant en altitude, ouvrières), payée en chaleur */
-const LASER = { portee: 420, charge: 0.45, tir: 0.7, recharge: 4, chaleur: 30 };
+const LASER = { get portee() { return 420 + 60 * prog.amel.laser; }, charge: 0.45, tir: 0.7, recharge: 4, chaleur: 30 };
 const rayon = new THREE.Group(); scene.add(rayon); rayon.visible = false;
 const matCoeur = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 const matHalo = new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
@@ -611,7 +623,7 @@ function viseLaser() {
   return { oeil, vise };
 }
 function tirLaser() {
-  J.laserR = LASER.tir; J.laserT = LASER.recharge; J.ch = Math.min(100, J.ch + LASER.chaleur); J.laserTouche = false;
+  J.laserR = LASER.tir; J.laserT = LASER.recharge - 0.8 * prog.amel.laser; J.ch = Math.min(100, J.ch + chaud(LASER.chaleur)); J.laserTouche = false;
   Son.laser(); J.secousse += 0.6; rouge = Math.max(rouge, 0.25);
 }
 /* le faisceau touche tant qu'il dure : balayer la cible pendant 0,7 s compte */
@@ -638,13 +650,13 @@ function testeLaser(dernier) {
 }
 const vols = [], gMis = new THREE.CylinderGeometry(0.4, 0.4, 3.2, 10).rotateX(Math.PI / 2), mMis = new THREE.MeshStandardMaterial({ color: 0x6d6e66, roughness: 0.5, metalness: 0.6, emissive: 0x000000 });
 function missiles() { if (!peut() || J.mis <= 0) { if (J.mis <= 0) Son.bip(); return; }
-  for (let i = 0; i < J.mis; i++) { const k = 4 - J.mis + i, p0 = new THREE.Vector3(); ogives[k].getWorldPosition(p0); ogives[k].visible = false;
+  for (let i = 0; i < J.mis; i++) { const k = i % 4, p0 = new THREE.Vector3(); ogives[k].getWorldPosition(p0); ogives[k].visible = false;
     const m = new THREE.Mesh(gMis, mMis); m.position.copy(p0); scene.add(m);
     const v = avant().multiplyScalar(30).add(new THREE.Vector3(0, 22 + i * 3, 0)).add(new THREE.Vector3((i - 1.5) * 4, 0, 0));
     vols.push({ m, v, t: -i * 0.18, fum: 0 }); }
-  J.mis = 0; J.misT = 12; J.ch = Math.min(100, J.ch + 15); Son.joue("charge", 0.8, 0.6); ticket("Salve de missiles."); }
+  J.mis = 0; J.misT = 12 - 2 * prog.amel.missiles; J.ch = Math.min(100, J.ch + chaud(15)); Son.joue("charge", 0.8, 0.6); ticket("Salve de missiles."); }
 function majMissiles(dt) {
-  if (J.misT > 0) { J.misT -= dt; if (J.misT <= 0) { J.mis = 4; ogives.forEach(o => o.visible = true); Son.bip(); } }
+  if (J.misT > 0) { J.misT -= dt; if (J.misT <= 0) { J.mis = nbMis(); ogives.forEach(o => o.visible = true); Son.bip(); } }
   for (let i = vols.length - 1; i >= 0; i--) { const u = vols[i]; u.t += dt; if (u.t < 0) continue;
     const cible = new THREE.Vector3(); if (M.faible > 0) pointFaible.getWorldPosition(cible); else { corps.getWorldPosition(cible); cible.y += 38 * monstre.scale.x; }
     const vers = cible.clone().sub(u.m.position), d = vers.length(), vit = Math.min(120, 30 + u.t * 140);
@@ -681,7 +693,7 @@ function appui(k) { Son.init(); if (keys[k]) return; keys[k] = true; if (mode ==
 function essaieAction(k) { const av = { frappeT: J.frappeT, esq: J.esq, laserC: J.laserC, eau: J.eau, mis: J.mis }; UNE_FOIS[k](); return J.frappeT !== av.frappeT || J.esq !== av.esq || J.laserC !== av.laserC || J.eau !== av.eau || J.mis !== av.mis; }
 function majTampon(dt) { for (const k in tampon) { tampon[k] -= dt; if (tampon[k] <= 0) delete tampon[k]; else if (mode === "combat" && essaieAction(k)) delete tampon[k]; } }
 function relache(k) { keys[k] = false; }
-const CARTE = { ArrowUp: "w", KeyW: "w", ArrowLeft: "q", KeyA: "q", ArrowRight: "d", KeyD: "d", ArrowDown: "s", KeyS: "s", Space: "missile", KeyE: "laser", KeyF: "laser", ShiftLeft: "laser", ShiftRight: "laser", KeyR: "vannes", KeyC: "missile" };
+const CARTE = { ArrowUp: "w", KeyW: "w", ArrowLeft: "q", KeyA: "q", ArrowRight: "d", KeyD: "d", ArrowDown: "s", KeyS: "s", Space: "missile", KeyE: "laser", KeyF: "laser", ShiftLeft: "laser", ShiftRight: "laser", KeyR: "vannes", KeyC: "missile", KeyG: "garde" };
 addEventListener("keydown", e => { const m = CARTE[e.code]; if (m) { e.preventDefault(); dernierAppareil = "clavier"; appui(m); } });
 addEventListener("keyup", e => { const m = CARTE[e.code]; if (m) relache(m); });
 /* manette standard : stick gauche marche et esquives, stick droit regard, gâchette droite poing, gâchette gauche laser */
@@ -691,7 +703,7 @@ function majManette(dt) {
   const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected); if (!p || !J) return;
   const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5));
   const [lx, ly] = zoneMorte(p.axes[0] || 0, p.axes[1] || 0), [rx, ry] = zoneMorte(p.axes[2] || 0, p.axes[3] || 0);
-  const etat = { frappe: b(7) || b(0), laser: b(6) || b(2), vannes: b(3), missile: b(11) || b(9), w: ly < -0.5 || b(12), s: ly > 0.7 || b(13) || b(1), q: lx < -0.7 || b(4) || b(14), d: lx > 0.7 || b(5) || b(15) };
+  const etat = { frappe: b(7) || b(0), laser: b(6) || b(2), vannes: b(3), missile: b(11) || b(9), garde: b(10), w: ly < -0.5 || b(12), s: ly > 0.7 || b(13) || b(1), q: lx < -0.7 || b(4) || b(14), d: lx > 0.7 || b(5) || b(15) };
   for (const k in etat) { if (etat[k] && !padAvant[k]) { dernierAppareil = "manette"; appui(k); } else if (!etat[k] && padAvant[k]) relache(k); padAvant[k] = etat[k]; }
   if (rx || ry) { dernierAppareil = "manette"; J.lacet = clamp(J.lacet - rx * 2.4 * dt, -1.25, 1.25); J.tangage = clamp(J.tangage - ry * 1.8 * dt, -0.9, 0.5); }
 }
@@ -726,7 +738,7 @@ const avant = () => new THREE.Vector3(Math.sin(J.cap), 0, -Math.cos(J.cap));
 function majRobot(dt) {
   J.ch = Math.max(10, J.ch - dt * (J.arret > 0 ? 14 : 3));
   J.eq *= Math.pow(J.ancre ? 0.2 : 0.55, dt);
-  J.garde = (!!keys.garde) && peut();
+  J.garde = (!!keys.garde) && peut() && bouclier();
   if (J.chute) {
     J.relev += dt;
     if (J.relev >= 3) { J.chute = false; J.relev = 0; J.eq = 0; ticket("Robot relevé."); Son.ton(80, 1.6, "sawtooth", 0.25, 50); }
@@ -747,7 +759,7 @@ function majRobot(dt) {
   if (J.cabine <= 0 || J.structure <= 0) fin(false);
 }
 function blesser(f) {
-  let dg = (14 + 4 * (nuitN - 1)) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1); if (J.garde) dg *= 0.35;
+  let dg = (14 + 4 * (nuitN - 1)) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
   J.structure -= dg; const zone = J.garde ? "bras" : ["cabine", "bras", "jambes", "structure"][Math.floor(Math.random() * 4)];
   if (zone !== "structure") J[zone] = Math.max(0, J[zone] - dg * 1.5);
   J.eq += (0.45 + dg / 40) * (J.ancre ? 0.3 : 1) * (Math.random() < .5 ? -1 : 1);
@@ -1027,17 +1039,29 @@ function allumage() {
   const carteE = (id, nom, img) => `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? `<img src="img/${img}.jpg" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`;
   carte.innerHTML = `<h1>Cabine</h1><div class="choix">${carteE("partie", "Partie", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}</div>
   <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div></div>
-  <button class="tenir" id="go"><i></i>Maintenir pour allumer</button>`;
+  <button class="tenir" id="go"><i></i>Maintenir pour allumer</button>${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}`;
   carte.querySelectorAll("[data-choix]").forEach(bt => bt.onclick = () => { choix = bt.dataset.choix; carte.querySelectorAll("[data-choix]").forEach(x => x.classList.toggle("fait", x === bt)); Son.init(); Son.relais(); });
   tenir($("go"), () => { nuitN = choix === "partie" ? 1 : ENNEMIS.findIndex(e => e[0] === choix) + 1; ecran.classList.remove("titre"); demarrer(); });
 }
 function fin(gagne) {
   if (mode !== "combat") return; mode = "fin"; document.exitPointerLock?.(); ecran.hidden = false;
   const sec = Math.round((performance.now() - J.debut) / 1000), mm = n => Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " s";
-  let rec = null; try { rec = +localStorage.getItem("cabine-record") || null; if (gagne && (!rec || sec < rec)) { localStorage.setItem("cabine-record", sec); rec = sec; } } catch (e) {}
-  const nomE = (ENNEMIS.find(e => e[0] === M.type) || [0, "Monstre"])[1];
-  carte.innerHTML = (gagne ? `<h1>${nomE} abattu</h1><p>${mm(sec)}. Structure ${Math.round(J.structure)} %.</p>` : `<h1>Robot à terre</h1><p>${nomE} reste debout. ${mm(sec)}.</p>`)
-    + (rec ? `<p>Record : ${mm(rec)}.</p>` : "") + `<button class="tenir" id="re"><i></i>${choix === "partie" ? (gagne ? "Maintenir : nuit " + (nuitN + 1) : "Maintenir pour rallumer") : "Maintenir : revanche"}</button><div class="row"><button id="menu">Menu</button></div>`;
+  const nomE = (ENNEMIS.find(e => e[0] === M.type) || [0, "Monstre"])[1], score = gagne ? 1000 * nuitN + Math.max(0, 600 - sec) + Math.round(J.structure) * 5 : Math.round((1 - M.hp / M.hpMax) * 500);
+  const partie = { d: new Date().toISOString().slice(0, 16).replace("T", " "), mode: choix, ennemi: nomE, nuit: nuitN, gagne, sec, structure: Math.round(J.structure), score };
+  prog.parties.unshift(partie); prog.parties.length = Math.min(prog.parties.length, 50);
+  if (gagne) prog.victoires++;
+  const rang = prog.palmares.filter(x => x.score > score).length, entre = rang < 10;
+  sauver();
+  const offres = Object.keys(AMEL).filter(k => prog.amel[k] < 3).sort(() => Math.random() - 0.5).slice(0, 3);
+  const pictoA = k => ({ poing: '<rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/>', blindage: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', refroid: '<path d="M12 3v18M5 7l14 10M19 7L5 17"/>', missiles: '<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>', laser: '<circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/>' })[k];
+  carte.innerHTML = (gagne ? `<h1>${nomE} abattu</h1><p>${mm(sec)}. Structure ${Math.round(J.structure)} %. Score ${score}.</p>` : `<h1>Robot à terre</h1><p>${nomE} reste debout. ${mm(sec)}. Score ${score}.</p>`)
+    + (gagne && prog.victoires === 3 ? `<p>Bouclier de garde débloqué : touche G, clic du stick gauche.</p>` : "")
+    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="#e9a53a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><span>${AMEL[k][0]} ${prog.amel[k] + 1}/3</span><small>${AMEL[k][1]}</small></button>`).join("")}</div>` : "")
+    + (entre ? `<div class="row"><input id="ini" maxlength="3" placeholder="AAA" aria-label="Initiales" autocomplete="off"><button id="inscrire">Palmarès n° ${rang + 1}</button></div>` : "")
+    + `<button class="tenir" id="re"><i></i>${choix === "partie" ? (gagne ? "Maintenir : nuit " + (nuitN + 1) : "Maintenir pour rallumer") : "Maintenir : revanche"}</button><div class="row"><button id="menu">Menu</button></div>`;
+  let choisi = !(gagne && offres.length);
+  carte.querySelectorAll("[data-amel]").forEach(bt => bt.onclick = () => { if (choisi) return; choisi = true; prog.amel[bt.dataset.amel]++; sauver(); carte.querySelectorAll("[data-amel]").forEach(x => x.classList.toggle("fait", x === bt)); Son.relais(); });
+  if (entre) $("inscrire").onclick = () => { const ini = ($("ini").value || "???").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3) || "???"; prog.palmares.push(Object.assign({ ini }, partie)); prog.palmares.sort((a, b) => b.score - a.score); prog.palmares.length = Math.min(prog.palmares.length, 10); sauver(); $("inscrire").disabled = true; $("inscrire").textContent = ini + " inscrit"; };
   if (choix === "partie") { if (gagne) nuitN++; else nuitN = 1; }
   $("menu").onclick = () => allumage();
   tenir($("re"), () => { corps.rotation.z = 0; corps.position.y = 0; demarrer(); });
@@ -1077,6 +1101,8 @@ function boucle(t) {
       b.position.set(u.sx * lerp(lerp(8, 3.5, u.garde), 3.4, u.ext), lerp(lerp(-15, -4, u.garde), -3.2, u.ext), -1 - u.ext * 16);
       camera.getWorldPosition(oeilB); camera.getWorldDirection(visB); cibleB.copy(oeilB).addScaledVector(visB, 45); tete.worldToLocal(cibleB); cibleB.sub(b.position);
       const yaw = Math.atan2(-cibleB.x, -cibleB.z), pitch = Math.atan2(cibleB.y, Math.hypot(cibleB.x, cibleB.z));
+      { const E = epaules[u.k], S = E.ep.position, C = b.position, dir = C.clone().sub(S), L = dir.length(), qd = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        for (const [m, off, sc] of [[E.haut, 0, 1], [E.verin, 1.6, 0.92], [E.frette, 0, 0]]) { m.quaternion.copy(qd); m.position.copy(S).addScaledVector(dir, 0.5); if (off) m.position.x += -u.sx * off; m.scale.set(1, sc ? L * sc : 1.2, 1); } }
       b.rotation.order = "YXZ"; b.rotation.y = lerp(-u.sx * u.garde * 0.6, yaw, u.ext); b.rotation.x = lerp(u.garde * 0.5, pitch, u.ext); });
     mancheG.rotation.x = keys.w ? -0.35 : keys.s ? 0.3 : 0; mancheG.rotation.z = keys.q ? 0.3 : keys.d ? -0.3 : 0;
     mancheD.rotation.x = J.frappeT > 0 ? -0.5 : J.garde ? 0.35 : 0;
@@ -1096,4 +1122,4 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
+window.__cabine = { fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
