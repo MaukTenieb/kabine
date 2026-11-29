@@ -6,6 +6,71 @@ import { OutputPass } from "./jsm/postprocessing/OutputPass.js";
 import { EXRLoader } from "./jsm/loaders/EXRLoader.js";
 import { GTAOPass } from "./jsm/postprocessing/GTAOPass.js";
 import { ShaderPass } from "./jsm/postprocessing/ShaderPass.js";
+/* ================= langue : français / anglais ================= 
+   le jeu écrit en français ; à l'affichage, un dictionnaire remplace chaque phrase connue (DOM, étiquettes, écran avionique) */
+const EN = {
+  "Il charge dans l'immeuble et s'assomme.": "It charges into the building and knocks itself out.",
+  "Vapeur sur la vitre : rincée, dégivrée.": "Steam on the glass: rinsed, defrosted.", "Le jet passe à côté.": "The jet misses.",
+  "Pus sur la vitre. Vannes pour rincer.": "Pus on the glass. Valves to rinse.", "Brûlure : la cabine chauffe.": "Burn: the cab heats up.",
+  "Décharge : armes coupées.": "Discharge: weapons down.", "Givre : jambes ralenties. Vannes pour dégivrer.": "Frost: legs slowed. Valves to defrost.",
+  "Sa gorge s'allume en vert.": "Its throat glows green.", "Sa gorge rougeoie.": "Its throat glows red.", "Des arcs courent sur son dos.": "Arcs run along its back.",
+  "Son souffle gèle l'air.": "Its breath freezes the air.", "Il se ramasse pour bondir.": "It crouches to leap.", "Il retombe à côté.": "It lands beside you.",
+  "Patte arrachée. Elle repousse déjà.": "Leg torn off. It grows back already.", "La patte a repoussé.": "The leg has grown back.", "Retombée sur le monstre.": "You land on the monster.",
+  "+25 % de dégâts par niveau": "+25 % damage per level", "−12 % de chocs par niveau": "−12 % impact per level", "−15 % de chaleur par niveau": "−15 % heat per level",
+  "+2 tubes, −2 s de rechargement": "+2 tubes, −2 s reload", "−0,8 s de rechargement, +60 m de portée": "−0.8 s reload, +60 m range",
+  "QG : hydre à ": "HQ: hydra with ", " têtes.": " heads.", "QG : un squelette. Les flammes des orbites signalent la tête.": "HQ: a skeleton. The flames in its sockets mark the head.",
+  "QG : lutteur quadrupède signalé au nord, dans la cité.": "HQ: quadruped wrestler reported north, inside the city.", "QG : nuit ": "HQ: night ",
+  ". Un colosse, deux fois plus haut. Recule quand il se cabre.": ". A colossus, twice as tall. Back off when it rears.",
+  ". Un volant. Il pique sur la vitre : pas de côté.": ". A flyer. It dives at the glass: sidestep.",
+  ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières.": ". A colony: four workers and their queen. Down the queen: stunned, she freezes her workers.",
+  ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté.": ". An amphibian under the water table. The ground boils before the bite: sidestep.",
+  ". Un lutteur plus lourd, plus rapide.": ". A heavier, faster wrestler.", "La gueule claque contre la vitre.": "The jaws snap against the glass.",
+  "Frappe dans le vide : trop loin.": "Punch into thin air: too far.", "Impact sur le cou.": "Hit on the neck.", "Impact sur le corps.": "Hit on the body.",
+  "Coup de biais, il glisse sur la peau.": "Glancing blow: it slides off the hide.", "Lame déployée.": "Blade deployed.", "Lame repliée.": "Blade retracted.",
+  "Il mute : plus rapide, plus lourd.": "It mutates: faster, heavier.", "Le lutteur": "The wrestler", "Le colosse": "The colossus", "Le volant": "The flyer", "La reine": "The queen",
+  " s'effondre.": " collapses.", "Laser : charge.": "Laser: charging.", "Ouvrière abattue.": "Worker down.", "Laser au cou.": "Laser to the neck.",
+  "Laser sur la gorge : il encaisse.": "Laser on the throat: it takes it.", "Laser sur le corps.": "Laser on the body.", "Le faisceau se perd.": "The beam fades out.",
+  "Le faisceau le manque.": "The beam misses it.", "Touché en vol : il tombe, sonné.": "Hit in flight: it falls, stunned.", "Salve de missiles.": "Missile salvo.",
+  "Il s'effondre sous les missiles.": "It collapses under the missiles.", "Réserve d'eau vide.": "Water tank empty.", "Vannes ouvertes.": "Valves open.",
+  "Robot relevé.": "Robot back up.", "Chute. Le robot se relève.": "Fall. The robot gets back up.", "Vannes refermées.": "Valves closed.",
+  "Surchauffe : les vannes purgent.": "Overheat: the valves purge.", "En l'air : le coup passe sous toi.": "Airborne: the blow passes beneath you.",
+  "Choc encaissé en garde.": "Blow absorbed by the guard.", "Impact : ": "Impact: ", "Une ouvrière se dresse.": "A worker rears up.", "L'ouvrière te frôle.": "The worker grazes you.",
+  "Il replie les ailes : il pique.": "It folds its wings: it dives.", "Ses serres frôlent la vitre.": "Its talons graze the glass.",
+  "Il se pose, sonné, le cou à découvert.": "It lands, stunned, neck exposed.", "Le sol bouillonne devant toi.": "The ground boils in front of you.",
+  "Le bouillonnement s'arrête.": "The boiling stops.", "La mâchoire claque à côté de la vitre.": "The jaw snaps beside the glass.",
+  "Il reste échoué, le cou à découvert.": "It lies stranded, neck exposed.", "Il replonge.": "It dives back under.", "Il se cabre. Recule.": "It rears. Back off.",
+  "L'onde de choc s'éteint devant toi.": "The shockwave dies out in front of you.", "Le cou s'abaisse, à découvert.": "The neck drops, exposed.",
+  "La queue se dresse : recule.": "The tail rises: back off.", "Il se ramasse. Charge imminente.": "It gathers itself. Charge incoming.", "Coup de queue.": "Tail strike.",
+  "La queue balaie le vide.": "The tail sweeps empty air.", "Il se retourne, le cou offert.": "It turns around, neck offered.", "Feinte.": "Feint.",
+  "La charge te frôle.": "The charge grazes you.", "Il s'arrête, essoufflé, le cou à découvert.": "It stops, winded, neck exposed.",
+  "dim.": "Sun", "lun.": "Mon", "mar.": "Tue", "mer.": "Wed", "jeu.": "Thu", "ven.": "Fri", "sam.": "Sat", "janv.": "Jan", "févr.": "Feb", "mars": "Mar", "avr.": "Apr",
+  "mai": "May", "juin": "Jun", "juil.": "Jul", "août": "Aug", "sept.": "Sep", "oct.": "Oct", "nov.": "Nov", "déc.": "Dec",
+  "peu nuageux": "few clouds", "pluie faible": "light rain", "averses": "showers", "brouillard": "fog", "clair": "clear", "couvert": "overcast", "neige": "snow", "nuageux": "cloudy", "orage": "storm", "pluie": "rain",
+  "Partie": "Campaign", "Aléatoire": "Random", "Lutteur": "Wrestler", "Colosse": "Colossus", "Volant": "Flyer", "Amphibie": "Amphibian", "Colonie": "Colony", "Hydre": "Hydra",
+  "Orang-outan": "Orangutan", "Griffon": "Griffin", "Wyverne": "Wyvern", "Squelette": "Skeleton", "Brasier": "Blaze", "Pustuleux": "Pustulent", "Régénérant": "Regenerator",
+  "Salamandre": "Salamander", "Givre": "Frost", "Monstre": "Monster", "Maintenir pour allumer": "Hold to power up", "Maintenir pour rallumer": "Hold to restart",
+  "Maintenir : nuit ": "Hold: night ", "Maintenir : revanche": "Hold: rematch", "Palmarès n°": "Hall of Fame #", "Palmarès": "Hall of Fame", "victoires": "victories", "victoire": "victory",
+  "nuit": "night", "abattu": "down", "Robot à terre": "Robot down", "reste debout.": "stays standing.", "Initiales": "Initials",
+  "Bouclier de garde débloqué : touche G, clic du stick gauche.": "Guard shield unlocked: G key, left stick click.",
+  "Poing": "Fist", "Blindage": "Armour", "Refroidissement": "Cooling", "glisser": "swipe", "souris": "mouse", "flèche": "arrow", "Z ou W": "W or Z", "poing": "fist",
+  "clic": "click", "espace": "space", "saut": "jump", "Déplacements": "Movement", "Esquive à droite": "Dodge right", "Esquive à gauche": "Dodge left", "Frapper et tirer": "Punch and fire",
+  "Frapper": "Punch", "Garde": "Guard", "Marcher": "Walk", "Recul": "Back off", "Sauter": "Jump", "Vannes": "Valves", "eau": "water", "cabine": "cab", "bras": "arms", "jambes": "legs",
+  "un jeu StudioRhogo": "a StudioRhogo game", "Langue": "Language" };
+let LANG = (() => { try { return localStorage.getItem("kabine-lang"); } catch { return null; } })() || (/^fr/i.test(navigator.language || "") ? "fr" : "en");
+const reEN = new RegExp("(?<![A-Za-zÀ-ÿ])(" + Object.keys(EN).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![A-Za-zÀ-ÿ])", "g");
+const memoL = new Map();
+function L(s) { if (LANG === "fr" || typeof s !== "string" || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return s; let r = memoL.get(s); if (r === undefined) { r = s.replace(reEN, m => EN[m]); if (memoL.size > 3000) memoL.clear(); memoL.set(s, r); } return r; }
+{ const P = CanvasRenderingContext2D.prototype, fT = P.fillText, sT = P.strokeText, mT = P.measureText;
+  P.fillText = function (t, ...a) { return fT.call(this, L(String(t)), ...a); }; P.strokeText = function (t, ...a) { return sT.call(this, L(String(t)), ...a); }; P.measureText = function (t) { return mT.call(this, L(String(t))); }; }
+const ORIG = new WeakMap();
+function traduire(n) { if (n.nodeType === 3) { if (!ORIG.has(n)) ORIG.set(n, n.nodeValue); const v = L(ORIG.get(n)); if (n.nodeValue !== v) n.nodeValue = v; return; }
+  if (n.nodeType !== 1 || n.tagName === "SCRIPT" || n.tagName === "STYLE") return;
+  for (const at of ["aria-label", "placeholder", "alt", "title"]) if (n.hasAttribute(at)) { const k = "data-fr-" + at; if (!n.hasAttribute(k)) n.setAttribute(k, n.getAttribute(at)); n.setAttribute(at, L(n.getAttribute(k))); }
+  n.childNodes.forEach(traduire); }
+new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(traduire); }).observe(document.body, { childList: true, subtree: true });
+document.documentElement.lang = LANG; traduire(document.body);
+function boutonLangue() { const b = document.getElementById("langue"); if (!b) return; b.innerHTML = `<span${LANG === "fr" ? ' class="on"' : ""}>FR</span><span${LANG === "en" ? ' class="on"' : ""}>EN</span>`;
+  b.onclick = e => { e.stopPropagation(); LANG = LANG === "fr" ? "en" : "fr"; try { localStorage.setItem("kabine-lang", LANG); } catch {} document.documentElement.lang = LANG; boutonLangue(); traduire(document.body); }; }
 
 const $ = id => document.getElementById(id);
 { const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); } };
@@ -1243,9 +1308,10 @@ let choix = "partie";
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
   const carteE = (id, nom, img) => `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? `<img src="img/${img}.jpg" alt="">` : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`;
-  carte.innerHTML = `<h1>Cabine</h1><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  carte.innerHTML = `<div class="tete"><h1>Kabine</h1><button id="langue" class="langue" aria-label="Langue"></button></div><p class="signe">un jeu StudioRhogo</p><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
   <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3"/></svg>${tactile ? "saut" : "V"}</div></div>
   <button class="tenir" id="go"><i></i>Maintenir pour allumer</button>${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}`;
+  boutonLangue();
   carte.querySelectorAll("[data-choix]").forEach(bt => bt.onclick = () => { choix = bt.dataset.choix; carte.querySelectorAll("[data-choix]").forEach(x => x.classList.toggle("fait", x === bt)); Son.init(); Son.relais(); });
   tenir($("go"), () => { const f = FORMES.find(e => e[0] === choix); choixForme = f ? f[0] : null; nuitN = choix === "partie" ? 1 : choix === "aleatoire" ? 1 + Math.floor(Math.random() * 5) : ENNEMIS.findIndex(e => e[0] === (f ? f[2] : choix)) + 1; ecran.classList.remove("titre"); demarrer(); });
 }

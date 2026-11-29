@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
-<title>Cabine</title>
+<title>Kabine</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Barlow+Condensed:wght@400;600;700&display=swap">
 <style>
 /* VOICE: poste de travail industriel, vécu de l'intérieur
@@ -33,6 +33,7 @@ html,body{margin:0;height:100%;background:#0c1016;color:#f1ecdf;font:17px/1.4 "B
 .ecran{position:fixed;inset:0;display:grid;place-items:center;background:#101820d9;padding:18px;overflow:auto;z-index:3}
 .ecran[hidden]{display:none}
 .ecran.titre{background:linear-gradient(#0c1016b0,#0c1016e8),url(img/titre.jpg) center/cover}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:12px}.tete h1{margin:0}.langue{display:flex;gap:2px;padding:3px;min-height:44px;border-radius:10px;background:#1d232a;border:1px solid #4a535c}.langue span{display:grid;place-items:center;min-width:40px;padding:0 6px;font:600 15px "B612 Mono",monospace;color:#8f97a0;border-radius:7px}.langue span.on{background:#e9a53a;color:#1d1f1a}.signe{margin:2px 0 0;font:13px "B612 Mono",monospace;color:#8f97a0;letter-spacing:.04em}
 .choix{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
 @media (orientation:landscape) and (max-height:460px){.choix{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}.ennemi span{padding:3px 2px}}
 .ennemi{display:grid;grid-template-rows:auto auto;padding:0;overflow:hidden;min-height:0;background:#2b333c;color:#e3dccb;box-shadow:none;border:2px solid transparent}
