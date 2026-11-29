@@ -1,8 +1,11 @@
-# Kabine
+# Kabine · KorhoBot
 
-A StudioRhogo game. Un jeu StudioRhogo.
+A KorhoBot game. Un jeu KorhoBot.
 
-Play / Jouer : https://mauktenieb.github.io/kabine/
+Kabine also goes by KorhoBot: the title shifts from one name to the other.
+
+- Play / Jouer : https://mauktenieb.github.io/kabine/
+- In Insert Koin, on the arcade cabinet of SkopoRhogo, one Koin per credit: https://mauktenieb.github.io/insertkoin/kabine/ · https://mauktenieb.github.io/insertkoin/korhobot/
 
 ## English
 
@@ -26,7 +29,7 @@ Each victory upgrades the robot (fist, armour, cooling, missiles, laser). The Ha
 | Valves (steam, glass wash) | R | Y |
 | Guard (after 3 victories) | G | left stick click |
 
-On a phone, the on-screen buttons do the same. The FR / EN switch sits in the menu.
+On a phone, the on-screen buttons do the same. English by default; the FR / EN switch sits in the menu and in the Insert Koin mini-bar. Each victory pays one Koin to the Insert Koin counter.
 
 ## Français
 
@@ -46,4 +49,4 @@ Local run: any static server at the repository root, then open `index.html`.
 
 The code is free to reuse. Trademarks, characters, names and lore stay reserved.
 
-All content © Korhogo™, Korhogo Fauna™ & Mauk Tenieb.
+© Korhogo™ & KorhoBot™.

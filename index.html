@@ -15,6 +15,7 @@
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#0c1016;color:#f1ecdf;font:17px/1.4 "Barlow Condensed",system-ui,sans-serif;overflow:hidden}
+html.ikbar .jeu,html.ikbar .ecran{bottom:44px!important}html.ikbar #hud{bottom:44px}
 .jeu{position:fixed;inset:0;display:grid;grid-template-columns:1fr;background:#0c1016}
 #vue{width:100%;height:100%;display:block;touch-action:none;min-height:0}
 .pad{display:none;gap:8px;padding:8px;align-content:center;background:#2e3729;touch-action:none}
@@ -78,5 +79,7 @@ button:focus-visible{outline:3px solid #e9a53a;outline-offset:2px}
 <div class="ecran" id="ecran"><div class="carte" id="carte"></div></div>
 <script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module" src="main.js"></script>
+<script>/* 29 nov. 2026 (Mauk Tenieb) : la mini-barre habituelle des lieux d'Insert Koin, hors cadre (dans la borne, la barre de la borne suffit) */
+(function(){if(window.top!==window.self)return;var R=/github\.io$/.test(location.hostname)?'https://mauktenieb.github.io/insertkoin/':'../insertkoin/';['kave/motel.js','kave/panneau.js'].forEach(function(u){var s=document.createElement('script');s.src=R+u;s.async=false;document.body.appendChild(s)});var t=setInterval(function(){if(document.getElementById('ikbar')){document.documentElement.classList.add('ikbar');dispatchEvent(new Event('resize'));clearInterval(t);}},300);setTimeout(function(){clearInterval(t)},15000);})();</script>
 </body>
 </html>

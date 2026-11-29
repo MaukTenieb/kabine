@@ -55,8 +55,12 @@ const EN = {
   "Poing": "Fist", "Blindage": "Armour", "Refroidissement": "Cooling", "glisser": "swipe", "souris": "mouse", "flèche": "arrow", "Z ou W": "W or Z", "poing": "fist",
   "clic": "click", "espace": "space", "saut": "jump", "Déplacements": "Movement", "Esquive à droite": "Dodge right", "Esquive à gauche": "Dodge left", "Frapper et tirer": "Punch and fire",
   "Frapper": "Punch", "Garde": "Guard", "Marcher": "Walk", "Recul": "Back off", "Sauter": "Jump", "Vannes": "Valves", "eau": "water", "cabine": "cab", "bras": "arms", "jambes": "legs",
-  "un jeu StudioRhogo": "a StudioRhogo game", "Langue": "Language" };
-let LANG = (() => { try { return localStorage.getItem("kabine-lang"); } catch { return null; } })() || (/^fr/i.test(navigator.language || "") ? "fr" : "en");
+  "un jeu KorhoBot": "a KorhoBot game", "Langue": "Language" };
+/* 29 nov. 2026 (Mauk Tenieb) : anglais par défaut ; la clé de langue est celle de tout Insert Koin (ik.lang), que la mini-barre règle aussi */
+const lireLang = () => { try { return localStorage.getItem("ik.lang") === "fr" ? "fr" : "en"; } catch { return "en"; } };
+let LANG = lireLang();
+/* deux noms, comme l'enseigne d'Insert Koin : Kabine prédomine, KorhoBot vient le brouiller */
+const NOM = (() => { const k = new URLSearchParams(location.search).get("kn"); return k === "KorhoBot" || k === "Kabine" ? k : Math.random() < 0.65 ? "Kabine" : "KorhoBot"; })(); document.title = NOM;
 const reEN = new RegExp("(?<![A-Za-zÀ-ÿ])(" + Object.keys(EN).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![A-Za-zÀ-ÿ])", "g");
 const memoL = new Map();
 function L(s) { if (LANG === "fr" || typeof s !== "string" || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return s; let r = memoL.get(s); if (r === undefined) { r = s.replace(reEN, m => EN[m]); if (memoL.size > 3000) memoL.clear(); memoL.set(s, r); } return r; }
@@ -69,8 +73,9 @@ function traduire(n) { if (n.nodeType === 3) { if (!ORIG.has(n)) ORIG.set(n, n.n
   n.childNodes.forEach(traduire); }
 new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(traduire); }).observe(document.body, { childList: true, subtree: true });
 document.documentElement.lang = LANG; traduire(document.body);
+setInterval(() => { const l = lireLang(); if (l !== LANG) { LANG = l; document.documentElement.lang = LANG; boutonLangue(); traduire(document.body); } }, 800);
 function boutonLangue() { const b = document.getElementById("langue"); if (!b) return; b.innerHTML = `<span${LANG === "fr" ? ' class="on"' : ""}>FR</span><span${LANG === "en" ? ' class="on"' : ""}>EN</span>`;
-  b.onclick = e => { e.stopPropagation(); LANG = LANG === "fr" ? "en" : "fr"; try { localStorage.setItem("kabine-lang", LANG); } catch {} document.documentElement.lang = LANG; boutonLangue(); traduire(document.body); }; }
+  b.onclick = e => { e.stopPropagation(); LANG = LANG === "fr" ? "en" : "fr"; try { localStorage.setItem("ik.lang", LANG); } catch {} document.documentElement.lang = LANG; boutonLangue(); traduire(document.body); }; }
 
 const $ = id => document.getElementById(id);
 { const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); } };
@@ -1308,7 +1313,7 @@ let choix = "partie";
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
   const carteE = (id, nom, img) => `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? `<img src="img/${img}.jpg" alt="">` : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`;
-  carte.innerHTML = `<div class="tete"><h1>Kabine</h1><button id="langue" class="langue" aria-label="Langue"></button></div><p class="signe">un jeu StudioRhogo</p><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  carte.innerHTML = `<div class="tete"><h1>${NOM}</h1><button id="langue" class="langue" aria-label="Langue"></button></div><p class="signe">un jeu KorhoBot · © Korhogo™ &amp; KorhoBot™</p><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
   <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3"/></svg>${tactile ? "saut" : "V"}</div></div>
   <button class="tenir" id="go"><i></i>Maintenir pour allumer</button>${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}`;
   boutonLangue();
