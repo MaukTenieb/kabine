@@ -560,6 +560,7 @@ function majJets(dt) { for (let j = jets.length - 1; j >= 0; j--) { const e = je
       const k = (e.type === "elec" ? 30 : 8) + 34 * u; s.scale.set(k * 1.8, k, 1); s.material.rotation += dt * (i % 2 ? 1.5 : -1.2); s.material.opacity = Math.max(0, 0.9 - fin * 2) * (e.type === "elec" ? (Math.random() < .5 ? 1 : 0.2) : 1); });
     if (front >= 1 && !e.fait) { e.fait = true; const c = new THREE.Vector3(); camera.getWorldPosition(c); if (c.distanceTo(e.to) < 13) touche(e.type); else ticket("Le jet passe à côté."); }
     if (fin > 0.5) { e.sp.forEach(s => { scene.remove(s); s.material.dispose(); }); jets.splice(j, 1); } } }
+function videJets() { jets.splice(0).forEach(e => e.sp.forEach(x => { scene.remove(x); x.material.dispose(); })); lumGorge.intensity = 0; }
 function touche(type) { if (type === "pus") { blesser(0.35); trace("pus", 1); ticket("Pus sur la vitre. Vannes pour rincer."); }
   if (type === "feu") { blesser(0.7); trace("suie", 0.6); J.ch = Math.min(100, J.ch + 25); ticket("Brûlure : la cabine chauffe."); }
   if (type === "elec") { blesser(0.5); trace("elec", 1); J.misT = Math.max(J.misT, 4); J.laserT = Math.max(J.laserT, 3); ticket("Décharge : armes coupées."); }
@@ -569,7 +570,7 @@ const SANS_BOND = ["volant", "griffon", "wyverne", "amphibie", "wyrm", "colonie"
 function pouvoirs(f) { M.pouvoir = f in POUV ? POUV[f] : [null, "elec", "glace"][Math.floor(Math.random() * 3)];
   M.repousse = f === "regenere" || f === "hydre" || (!["squelette", "wyrm"].includes(f) && M.type !== "volant" && Math.random() < 0.25);
   M.bond = !SANS_BOND.includes(f) || f === "orang"; if (f === "orang") M.bond = true; M.cdJet = 8 + Math.random() * 5; M.cdBond = 6 + Math.random() * 4; M.hpAv = M.hp;
-  jets.splice(0).forEach(e => e.sp.forEach(x => { scene.remove(x); x.material.dispose(); })); M.prep = 0; pattes.forEach(p => { p.coupe = 0; p.hanche.scale.setScalar(1); }); VT.pus = VT.givre = VT.elec = VT.suie = 0; J.gelR = 0; }
+  videJets(); M.prep = 0; pattes.forEach(p => { p.coupe = 0; p.hanche.scale.setScalar(1); }); VT.pus = VT.givre = VT.elec = VT.suie = 0; J.gelR = 0; }
 const arc = new THREE.Sprite(new THREE.SpriteMaterial({ map: FX.elec[2], fog: false, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); arc.visible = false; scene.add(arc);
 function majPouvoirs(dt) { majTraces(dt); majJets(dt); if (!M || M.etat === "mort") { lumGorge.intensity = 0; return; }
   const dist = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z);
@@ -591,9 +592,9 @@ function majPouvoirs(dt) { majTraces(dt); majJets(dt); if (!M || M.etat === "mor
       pattes.forEach((p, i) => { p.hanche.rotation.x = i < 2 ? -0.9 : 0.7; p.genou.rotation.x = i < 2 ? 0.4 : 0.9; });
       if (s >= 1) { M.vol = null; corps.rotation.x = 0; J.secousse += 3; Son.impact(); seisPic(120); poussiere(M.pos); pattes.forEach(p => { const q = new THREE.Vector3(); p.pied.getWorldPosition(q); poussiere(q); });
         const dc = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z); if (dc < 46 && robot.position.y < 3) { blesser(0.9); J.eq += 0.4 * (Math.random() < .5 ? -1 : 1); } else ticket("Il retombe à côté."); M.etat = "recul"; M.t = 2; M.faible = 2; } } }
-  /* membres qui repoussent : un gros coup arrache une patte ; elle repousse en douze secondes */
+  /* membres qui repoussent : un gros coup (épée, cou, laser, retombée du saut ; seuil 62, au-dessus du poing amélioré, 61) arrache une patte ; elle repousse en douze secondes */
   if (M.repousse) { const perte = (M.hpAv ?? M.hp) - M.hp;
-    if (perte >= 120 && !pattes.some(p => p.coupe) && M.type !== "volant" && Math.random() < 0.6) { const p = pattes[Math.floor(Math.random() * 4)]; p.coupe = 1; const q = new THREE.Vector3(); p.hanche.getWorldPosition(q); poussiere(q); etincelles(q, 8); ticket("Patte arrachée. Elle repousse déjà."); }
+    if (perte >= 62 && !pattes.some(p => p.coupe) && M.type !== "volant" && Math.random() < 0.6) { const p = pattes[Math.floor(Math.random() * 4)]; p.coupe = 1; const q = new THREE.Vector3(); p.hanche.getWorldPosition(q); poussiere(q); etincelles(q, 8); ticket("Patte arrachée. Elle repousse déjà."); }
     pattes.forEach(p => { if (!p.coupe) return; p.coupe += dt; const k = p.coupe < 3 ? 0.22 : Math.min(1, 0.22 + (p.coupe - 3) / 12 * 0.78); p.hanche.scale.setScalar(k); if (k >= 1) { p.coupe = 0; ticket("La patte a repoussé."); } });
     if (pattes.some(p => p.coupe)) M.vit *= Math.pow(0.5, dt); }
   M.hpAv = M.hp; }
@@ -971,7 +972,21 @@ addEventListener("keyup", e => { const m = CARTE[e.code]; if (m) relache(m); });
 /* manette standard : stick gauche marche et esquives, stick droit regard, gâchette droite poing, gâchette gauche laser */
 let dernierAppareil = "clavier"; const padAvant = {};
 const zoneMorte = (x, y, z = 0.18) => { const m = Math.hypot(x, y); if (m < z) return [0, 0]; const k = Math.min(1, (m - z) / (1 - z)) ** 1.6 / m; return [x * k, y * k]; };
+/* skill game-ui-ux, point 5 : chaque écran se joue à la manette — croix ou stick pour aller au bouton voisin, A pour valider, A maintenu pour les boutons à maintenir */
+const padMenu = {};
+function menuManette(p) { const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5)), ax = p.axes || [];
+  const dir = { h: b(12) || ax[1] < -0.6, b: b(13) || ax[1] > 0.6, g: b(14) || ax[0] < -0.6, d: b(15) || ax[0] > 0.6, a: b(0) };
+  const liste = [...ecran.querySelectorAll("button, summary, input")].filter(e => e.offsetParent && !e.disabled), cur = liste.includes(document.activeElement) ? document.activeElement : null;
+  for (const k of ["h", "b", "g", "d"]) if (dir[k] && !padMenu[k]) { dernierAppareil = "manette";
+    if (!cur) { liste[0]?.focus(); continue; }
+    const r = cur.getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2, v = { h: [0, -1], b: [0, 1], g: [-1, 0], d: [1, 0] }[k]; let best = null, bd = 1e9;
+    for (const e of liste) { if (e === cur) continue; const q = e.getBoundingClientRect(), dx = q.x + q.width / 2 - cx, dy = q.y + q.height / 2 - cy, av = dx * v[0] + dy * v[1]; if (av <= 4) continue; const d = av + 2.5 * Math.abs(dx * v[1] - dy * v[0]); if (d < bd) { bd = d; best = e; } }
+    best?.focus(); best?.scrollIntoView({ block: "nearest" }); }
+  if (dir.a && !padMenu.a) { const e = document.activeElement; if (e && e.classList.contains("tenir")) tenirClavier?.[0]?.(); else if (e && liste.includes(e)) e.click(); else liste[0]?.focus(); }
+  if (!dir.a && padMenu.a && document.activeElement?.classList.contains("tenir")) tenirClavier?.[1]?.();
+  Object.assign(padMenu, dir); }
 function majManette(dt) {
+  if (mode !== "combat" && !ecran.hidden) { const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected); if (p) menuManette(p); return; }
   const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected); if (!p || !J) return;
   const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5));
   const [lx, ly] = zoneMorte(p.axes[0] || 0, p.axes[1] || 0), [rx, ry] = zoneMorte(p.axes[2] || 0, p.axes[3] || 0);
@@ -1297,6 +1312,7 @@ const carte = $("carte"), ecran = $("ecran");
 let tenirClavier = null;
 addEventListener("keydown", e => { if ((e.code === "Space" || e.code === "Enter") && !ecran.hidden && tenirClavier && !e.repeat) { e.preventDefault(); tenirClavier[0](); } });
 addEventListener("keyup", e => { if ((e.code === "Space" || e.code === "Enter") && tenirClavier) tenirClavier[1](); });
+const MOINS = matchMedia("(prefers-reduced-motion: reduce)").matches;
 function tenir(bt, fait) {
   let t0 = 0, raf = 0; const barre = bt.querySelector("i");
   const pas = () => { const k = Math.min(1, (performance.now() - t0) / 1100); barre.style.width = k * 100 + "%"; if (k >= 1) { fait(); return; } raf = requestAnimationFrame(pas); };
@@ -1321,7 +1337,7 @@ function allumage() {
   tenir($("go"), () => { const f = FORMES.find(e => e[0] === choix); choixForme = f ? f[0] : null; nuitN = choix === "partie" ? 1 : choix === "aleatoire" ? 1 + Math.floor(Math.random() * 5) : ENNEMIS.findIndex(e => e[0] === (f ? f[2] : choix)) + 1; ecran.classList.remove("titre"); demarrer(); });
 }
 function fin(gagne) {
-  if (mode !== "combat") return; mode = "fin"; document.exitPointerLock?.(); ecran.hidden = false;
+  if (mode !== "combat") return; mode = "fin"; videJets(); document.exitPointerLock?.(); ecran.hidden = false;
   const sec = Math.round((performance.now() - J.debut) / 1000), mm = n => Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " s";
   const nomE = NOMS[M.forme] || NOMS[M.type] || "Monstre", score = gagne ? 1000 * nuitN + Math.max(0, 600 - sec) + Math.round(J.structure) * 5 : Math.round((1 - M.hp / M.hpMax) * 500);
   const partie = { d: new Date().toISOString().slice(0, 16).replace("T", " "), mode: choix, ennemi: nomE, nuit: nuitN, gagne, sec, structure: Math.round(J.structure), score };
@@ -1367,7 +1383,7 @@ function boucle(t) {
     if (mode === "combat") { majTampon(dt); majRobot(dt); const n = Math.max(1, Math.ceil(Math.max(M.vit || 0, 30) * dt / 1.5)); for (let i = 0; i < n && mode === "combat"; i++) { majMonstre(dt / n); separer(); } }
     else if (M && M.etat === "mort") majMonstre(dt);
     /* regard, secousses, roulis de la tête */
-    J.secousse *= Math.pow(0.05, dt);
+    J.secousse *= Math.pow(0.05, dt); if (MOINS) J.secousse = Math.min(J.secousse, 0.4); /* skill game-feel, point 6 : mouvement réduit = secousses bridées */
     const sh = J.secousse, tps = t / 1000;
     regard.rotation.set(J.tangage + Math.sin(tps * 31) * sh * 0.006, J.lacet + Math.sin(tps * 27) * sh * 0.006, 0, "YXZ");
     tete.rotation.z = lerp(tete.rotation.z, J.chute ? 1.2 : J.eq * 0.12, 1 - Math.pow(0.02, dt));

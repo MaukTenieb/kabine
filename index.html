@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1016"><meta name="color-scheme" content="dark">
 <title>Kabine</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Barlow+Condensed:wght@400;600;700&display=swap">
 <style>
@@ -15,7 +15,11 @@
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#0c1016;color:#f1ecdf;font:17px/1.4 "Barlow Condensed",system-ui,sans-serif;overflow:hidden}
-html.ikbar .jeu,html.ikbar .ecran{bottom:44px!important}html.ikbar #hud{bottom:44px}
+html.ikbar .jeu,html.ikbar .ecran{bottom:44px!important}html.ikbar #hud{bottom:calc((100dvh - 44px)*.31 + 50px)}@media (pointer:coarse) and (orientation:portrait){html.ikbar #hud{bottom:calc((100dvh - 44px)*.45 + 48px)}}
+/* skill mobile-native : zéro flash au toucher, zéro rebond de page, zéro sélection des commandes, clic immédiat */
+html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}body{overscroll-behavior:none}button,[data-k],.ennemi,summary{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input{font-size:16px}
+button{transition:transform 100ms ease-out,filter 100ms}button:active{transform:scale(.97);filter:brightness(1.15)}@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+
 .jeu{position:fixed;inset:0;display:grid;grid-template-columns:1fr;background:#0c1016}
 #vue{width:100%;height:100%;display:block;touch-action:none;min-height:0}
 .pad{display:none;gap:8px;padding:8px;align-content:center;background:#2e3729;touch-action:none}
@@ -27,8 +31,8 @@ html.ikbar .jeu,html.ikbar .ecran{bottom:44px!important}html.ikbar #hud{bottom:4
 .pad button{background:rgba(214,206,184,.55);box-shadow:inset 0 -3px 0 rgba(150,140,115,.6);backdrop-filter:blur(2px);min-width:56px;min-height:56px}
 .pad button.gros{min-height:96px;background:rgba(214,200,160,.6)}.pad button.laser{background:rgba(217,160,102,.6)}.pad button.vannes{background:rgba(150,190,205,.55)}.pad button.missile{background:rgba(190,120,95,.6)}
 @media (pointer:coarse){.pad{display:grid;grid-template-columns:repeat(3,56px)}.pad.g{left:max(14px,env(safe-area-inset-left))}.pad.d{right:max(14px,env(safe-area-inset-right));grid-template-columns:repeat(2,64px)}.pad.d .gros{grid-column:1/-1;min-height:96px}.pad.d .laser,.pad.d .vannes{grid-column:auto}}
-#hud{position:fixed;left:50%;bottom:calc(31% + 6px);transform:translateX(-50%);display:flex;gap:1.4em;z-index:1;pointer-events:none;font:clamp(14px,1.9vw,22px)/1 'B612 Mono',monospace;color:#3bff6e;text-shadow:0 0 6px rgba(59,255,110,.55);letter-spacing:.02em;white-space:nowrap}
-#hud .a{color:#ffbf00;text-shadow:0 0 6px rgba(255,191,0,.5)}#hud .r{color:#ff4636;text-shadow:0 0 6px rgba(255,70,54,.5)}#hud .e{opacity:.35}
+#hud{position:fixed;left:50%;bottom:calc(31% + 6px);transform:translateX(-50%);display:flex;gap:1.4em;z-index:1;pointer-events:none;font:clamp(14px,1.9vw,22px)/1 'B612 Mono',monospace;color:#eadbb4;text-shadow:0 1px 2px rgba(0,0,0,.85);letter-spacing:.02em;white-space:nowrap}
+#hud .a{color:#ffb000;text-shadow:0 1px 2px rgba(0,0,0,.85)}#hud .r{color:#ff4636;text-shadow:0 1px 2px rgba(0,0,0,.85)}#hud .e{opacity:.35}
 @media (pointer:coarse) and (orientation:landscape){.pad{bottom:auto;top:42%;transform:translateY(-50%)}}
 @media (pointer:coarse) and (orientation:portrait){#hud{bottom:calc(45% + 4px)}}
 .ecran{position:fixed;inset:0;display:grid;place-items:center;background:#101820d9;padding:18px;overflow:auto;z-index:3}
