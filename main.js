@@ -437,6 +437,32 @@ const ailes = new THREE.Group(); corps.add(ailes); ailes.visible = false;
   const tAile = loader.load("tex/aile.jpg", t => t.colorSpace = THREE.SRGBColorSpace); const matAile = new THREE.MeshStandardMaterial({ map: tAile, color: 0xd8ccc0, roughness: 0.65, side: THREE.DoubleSide, normalMap: matPeau.normalMap });
   for (const sx of [1, -1]) { const g = new THREE.Group(); g.position.set(sx * 9, 50, 6); g.scale.set(sx, 1, 1); const m = new THREE.Mesh(new THREE.ShapeGeometry(f, 24), matAile); m.rotation.x = -Math.PI / 2; g.add(m); ailes.add(g); g.userData.sx = sx; } }
 monstre.traverse(o => { if (o.isMesh) o.castShadow = true; });
+/* ================= animation procédurale (skill game-feel) =================
+   couche visuelle seule, posée après la simulation : elle ne touche ni les collisions ni la visée */
+const torse = corps.children.find(c => c.isMesh), AN = { capAv: 0, queueV: 0, queueA: 0, sq: 0, sqV: 0, etatAv: "", teteY: 0, teteX: 0 };
+const vT = new THREE.Vector3(), vM = new THREE.Vector3();
+function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort";
+  /* tête : suit la cabine avec retard, angles bornés */
+  tete.getWorldPosition(vT); tetM.getWorldPosition(vM); const loc = vT.clone(); monstre.worldToLocal(loc); const tl = vM.clone(); monstre.worldToLocal(tl);
+  const dx = loc.x - tl.x, dz = loc.z - tl.z, dy = loc.y - tl.y, yaw = clamp(Math.atan2(dx, dz), -0.6, 0.6), pitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.45, 0.35);
+  AN.teteY = lerp(AN.teteY, vivant ? yaw : 0, 1 - Math.exp(-2.5 * dt)); AN.teteX = lerp(AN.teteX, vivant ? pitch : 0, 1 - Math.exp(-2 * dt));
+  tetM.rotation.set(AN.teteX, AN.teteY, 0, "YXZ");
+  /* anticipation et relâchement : ressort amorti vers la cible d'écrasement (dépassement voulu) */
+  if (M.etat !== AN.etatAv) { if (M.etat === "charge") AN.sqV += 2.6; if (M.etat === "recul" && AN.etatAv === "charge") AN.sqV -= 1.6; AN.etatAv = M.etat; }
+  const cibleSq = M.etat === "menace" ? -0.07 : 0; AN.sqV += ((cibleSq - AN.sq) * 90 - AN.sqV * 11) * dt; AN.sq += AN.sqV * dt;
+  const souffle = vivant ? Math.sin(t * (M.etat === "menace" ? 5 : 1.1)) * (M.etat === "menace" ? 0.012 : 0.018) : 0;
+  if (torse) torse.scale.set(1 - AN.sq * 0.4, 1 + AN.sq + souffle, 1 - AN.sq * 0.5);
+  /* roulis au rythme des pas */
+  if (vivant && M.type !== "volant") corps.rotation.z = Math.sin(M.gait * Math.PI * 2) * 0.035 * clamp(M.vit / 15, 0.2, 1);
+  /* mâchoire : claque pendant la menace */
+  if (vivant && M.etat === "menace") machoire.rotation.x = 0.25 + Math.abs(Math.sin(t * 9)) * 0.35;
+  /* queue : traîne dans les virages (ressort sur la vitesse de rotation) */
+  const tourne = wrapA(M.cap - AN.capAv) / dt; AN.capAv = M.cap; AN.queueV += ((-clamp(tourne, -2, 2) * 0.35 - AN.queueA) * 20 - AN.queueV * 6) * dt; AN.queueA += AN.queueV * dt;
+  queue.forEach((g, i) => { g.rotation.y += AN.queueA * (0.6 + i * 0.25); });
+  /* hydre : chaque cou cherche la cabine avec son propre retard, se détend pendant la charge */
+  tetesHydre.forEach((g, i) => { if (!g.visible) return; const k = 1.2 + i * 0.35, lance = M.etat === "charge" ? Math.max(0, Math.sin(t * 3 + i)) * 0.35 : 0;
+    g.rotation.y = lerp(g.rotation.y, AN.teteY * 0.8 + Math.sin(t * 0.9 + i * 1.7) * 0.18, 1 - Math.exp(-k * dt)); g.rotation.x = lerp(g.rotation.x, AN.teteX * 0.6 + lance + Math.sin(t * 0.7 + i) * 0.12, 1 - Math.exp(-k * dt)); });
+}
 /* poussière sous les pas */
 const srgb = t => { t.colorSpace = THREE.SRGBColorSpace; return t; };
 const tPous = srgb(new THREE.CanvasTexture(toile(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(120,105,88,0.5)'); r.addColorStop(1, 'rgba(120,105,88,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })));
@@ -1152,7 +1178,7 @@ function boucle(t) {
     for (let i = etins.length - 1; i >= 0; i--) { const sp = etins[i], u = sp.userData; u.t += dtr; sp.position.addScaledVector(u.v, dtr); if (!u.vap) u.v.y -= 40 * dtr; else sp.scale.setScalar(1.5 + u.t * 3); sp.material.opacity = Math.max(0, 1 - u.t / u.d); if (u.t > u.d) { scene.remove(sp); sp.material.dispose(); etins.splice(i, 1); } }
     rouge = Math.max(0, rouge - dtr * 2.5); flash.style.opacity = rouge.toFixed(2);
     queue.forEach((g, i) => { g.rotation.y = Math.sin(t / 700 + i * 0.6) * 0.18; g.rotation.x = -0.12; });
-    tetesHydre.forEach((g, i) => { if (g.visible) { g.rotation.x = Math.sin(t / 650 + i * 1.7) * 0.18; g.rotation.y = Math.sin(t / 900 + i) * 0.15; } });
+    animer(dt, t / 1000);
     for (let i = nuages.length - 1; i >= 0; i--) { const sp = nuages[i]; sp.userData.v += dt; sp.scale.setScalar(8 + sp.userData.v * 22); sp.position.y += dt * 4; sp.material.opacity = Math.max(0, 1 - sp.userData.v / 2.2); if (sp.userData.v > 2.2) { scene.remove(sp); sp.material.dispose(); nuages.splice(i, 1); } }
     ciel.uniforms.t.value = t / 1000;
     etalon.uniforms.t.value = (t || 0) / 1000 % 100; tete.updateWorldMatrix(true, false); racineCab.matrix.copy(tete.matrixWorld); racineCab.matrixWorldNeedsUpdate = true; { const tp = new THREE.Vector3().setFromMatrixPosition(tete.matrixWorld); soleilCab.target.position.copy(tp); soleilCab.position.copy(tp).addScaledVector(dirSoleil, 20); soleilCab.target.updateMatrixWorld(); } composer.render();
@@ -1160,4 +1186,4 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
+window.__cabine = { set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
