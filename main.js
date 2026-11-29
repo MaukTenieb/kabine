@@ -139,7 +139,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   let k = 0, graine = 7; const rnd = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
   for (let gx = -14; gx <= 14 && k < N; gx++) for (let gz = -14; gz <= 14 && k < N; gz++) {
     const x = gx * 70 + (rnd() - .5) * 6, z = gz * 70 + (rnd() - .5) * 6;   /* rues droites de 20 à 30 m */
-    if (Math.hypot(x, z + 250) < 330) continue;               /* arène dégagée : un terrain vague */
+    if (gx % 3 === 0 || gz % 3 === 0) continue;              /* boulevards de 90 à 120 m tous les 210 m : le combat se joue entre les immeubles */
     if (rnd() < 0.3) continue;
     const w = 22 + rnd() * 26, d = 22 + rnd() * 26, h = 18 + Math.pow(rnd(), 2) * 120;
     p.set(x, 0, z); s.set(w, h, d); q.identity();
@@ -158,20 +158,20 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const nL = 94, mGris = new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.7, metalness: 0.4 });
   const lampe = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.2, 0.3, 12, 6).translate(0, 6, 0), mGris, nL);
   const tetes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.4, 0.6).translate(0.8, 12, 0), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: nuit || crepu ? 0xffc070 : 0x000000, emissiveIntensity: 2 }), nL);
-  for (let i = 0; i < nL; i++) { const a = i / nL * Math.PI * 2; m.compose(new THREE.Vector3(Math.cos(a) * 318, 0, Math.sin(a) * 318 - 250), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a + Math.PI), new THREE.Vector3(1, 1, 1)); lampe.setMatrixAt(i, m); tetes.setMatrixAt(i, m); }
+  for (let i = 0; i < nL; i++) { const ax = i % 2, L = ((i >> 1) / (nL / 2) - 0.5) * 1260, cote = (i >> 1) % 2 ? 1 : -1, a = ax ? 0 : Math.PI / 2; m.compose(new THREE.Vector3(ax ? cote * 44 : L, 0, ax ? L : cote * 44), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cote > 0 ? a + Math.PI : a), new THREE.Vector3(1, 1, 1)); lampe.setMatrixAt(i, m); tetes.setMatrixAt(i, m); }
   scene.add(lampe, tetes);
   /* voitures garées le long des rues, gabarit européen 4,2 × 1,8 m, couleurs de parc automobile réel */
   const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV);
   const COUL = [0x8a8d90, 0x1d1f22, 0xe6e6e2, 0x6f1d1b, 0x2a3a52, 0x9b9b8f, 0x3f4a3a, 0xb8b2a4];
   let nv = 0; for (let tries = 0; nv < NV && tries < 6000; tries++) { const rue = rnd() < 0.5, gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, cote = rnd() < .5 ? -1 : 1;
-    const x = rue ? gx * 70 + 35 + cote * 8 : along, z = rue ? along : gx * 70 + 35 + cote * 8; if (Math.hypot(x, z + 250) < 340) continue;
+    const x = rue ? gx * 70 + 35 + cote * 8 : along, z = rue ? along : gx * 70 + 35 + cote * 8; if (false) continue;
     m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rue ? 0 : Math.PI / 2), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
   voit.count = nv;
   /* arbres d'alignement : tronc et houppier, 9 à 14 m */
   const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.4, 4, 5).translate(0, 2, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
   const houp = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1).translate(0, 1, 0), new THREE.MeshStandardMaterial({ color: 0x3d4630, roughness: 0.95 }), NA);
   let na = 0; for (let tries = 0; na < NA && tries < 4000; tries++) { const gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, x = rnd() < .5 ? gx * 70 + 35 + 12 : along, z = x === along ? gx * 70 + 35 + 12 : along;
-    if (Math.hypot(x, z + 250) < 340) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
+    if (false) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
     m.compose(new THREE.Vector3(x, 3.4 * hs, z), q, new THREE.Vector3(3.2 * hs, 3.6 * hs, 3.2 * hs)); houp.setMatrixAt(na++, m); }
   tronc.count = houp.count = na; houp.castShadow = true; scene.add(tronc, houp);
   voit.castShadow = true; scene.add(voit);
@@ -185,12 +185,15 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
    level-design : sept carcasses d'immeubles éventrés, obstacles et outils ; game-ai : la charge qui finit dedans assomme le monstre */
 const ruines = [];
 { const tR = loader.load("tex/rdc.jpg", t => t.colorSpace = THREE.SRGBColorSpace); tR.wrapS = tR.wrapT = THREE.RepeatWrapping; tR.repeat.set(1, 1.5); const matR = new THREE.MeshStandardMaterial({ map: tR, color: 0xb8b4ac, roughness: 0.92, normalMap: nrm("n_sol", 3) }); let gr = 11; const rr = () => (gr = (gr * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.3, R = 120 + rr() * 90, x = Math.sin(a) * R, z = -250 + Math.cos(a) * R; if (Math.abs(x) < 35) continue;
+  for (let i = 0; i < 0; i++) { const a = i / 7 * Math.PI * 2 + 0.3, R = 120 + rr() * 90, x = Math.sin(a) * R, z = -250 + Math.cos(a) * R; if (Math.abs(x) < 35) continue;
     const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); const w = 18 + rr() * 10, h = 22 + rr() * 16;
     for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(w * (1 - k * 0.25), h * (0.55 - k * 0.12), w * (0.9 - k * 0.2)), matR); b.position.set((rr() - .5) * 4, h * (0.27 + k * 0.42) * (1 - k * 0.1), (rr() - .5) * 4); b.rotation.set((rr() - .5) * 0.12, rr() * 3, (rr() - .5) * 0.15); b.castShadow = b.receiveShadow = true; g.add(b); }
     ruines.push({ g, r: w * 0.6, tombe: false, k: 1 }); } }
 const mB = new THREE.Matrix4(), pB = new THREE.Vector3(), qB = new THREE.Quaternion(), sB = new THREE.Vector3();
-function effondre(b) { b.tombe = true; for (const i of [b.i, b.j]) { if (i < 0) continue; villesRef.getMatrixAt(i, mB); mB.decompose(pB, qB, sB); if (i === b.j) sB.y = 0.01; else sB.y *= 0.22; mB.compose(pB, qB, sB); villesRef.setMatrixAt(i, mB); }
+const tRuines = [0, 1, 2].map(i => { const t = loader.load(`tex/ruine${i}.jpg`, x => x.colorSpace = THREE.SRGBColorSpace); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }), carcasses = [];
+function effondre(b) { b.tombe = true;
+  { const t = tRuines[(b.i * 7) % 3], hC = b.h0 * 0.42, mat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95, color: 0xbdb8b0 }), g = new THREE.BoxGeometry(b.hw * 2.04, hC, b.hd * 2.04); g.translate(0, hC / 2, 0);
+    const c = new THREE.Mesh(g, mat); c.position.set(b.x, 0, b.z); c.rotation.z = (Math.random() - .5) * 0.06; c.castShadow = c.receiveShadow = true; scene.add(c); carcasses.push(c); t.repeat.set(Math.max(1, b.hw / 18), Math.max(1, hC / 36)); } for (const i of [b.i, b.j]) { if (i < 0) continue; villesRef.getMatrixAt(i, mB); mB.decompose(pB, qB, sB); if (i === b.j) sB.y = 0.01; else sB.y *= 0.22; mB.compose(pB, qB, sB); villesRef.setMatrixAt(i, mB); }
   villesRef.instanceMatrix.needsUpdate = true; const c = new THREE.Vector3(b.x, 0, b.z); poussiere(c); poussiere(c.clone().add(new THREE.Vector3(12, 0, 0))); poussiere(c.clone().add(new THREE.Vector3(-12, 0, 8))); Son.joue("effondrement", 1); seisPic(110); J.secousse += 1.5; }
 function sortBat(pos, r) { let touche = null; for (const b of batiments) { if (b.tombe) continue; const cx = clamp(pos.x, b.x - b.hw, b.x + b.hw), cz = clamp(pos.z, b.z - b.hd, b.z + b.hd), dx = pos.x - cx, dz = pos.z - cz, d = Math.hypot(dx, dz);
     if (d < r) { if (d > 0.01) { pos.x = cx + dx / d * r; pos.z = cz + dz / d * r; } else { pos.x = b.x + (pos.x > b.x ? b.hw + r : -b.hw - r); } touche = b; } } return touche; }
@@ -291,21 +294,22 @@ const voyant = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 8), new THREE.M
 voyant.position.set(EC_W / 2 + 0.3, 0.26, 0.03); ecranTdb.add(voyant);
 const lampeCab = new THREE.PointLight(0xffd9a0, 1.6, 8); lampeCab.position.set(0, 1.0, -0.9); cab.add(lampeCab);
 /* bras du robot, visibles sous la vitre */
-const bras = [];
+const bras = [], oeilB = new THREE.Vector3(), visB = new THREE.Vector3(), cibleB = new THREE.Vector3();
 for (const sx of [-1, 1]) {
   const g = new THREE.Group(); g.position.set(sx * 7, -8, -2); tete.add(g);
   const cyl = (r, L, mat) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 18), mat);
   const coude = cyl(2.0, 3.6, matAnod); coude.rotation.z = Math.PI / 2; g.add(coude);
-  const av = new THREE.Mesh(boiteUV(3.4, 3.0, 13), matTole); av.position.z = -7.5; g.add(av);
+  const av = cyl(2.1, 13, matTole); av.rotation.x = Math.PI / 2; av.position.z = -7.5; g.add(av);
+  for (const fz of [-3, -12]) { const fr = cyl(2.35, 1.1, matAnod); fr.rotation.x = Math.PI / 2; fr.position.z = fz; g.add(fr); }
   const blind = new THREE.Mesh(boiteUV(3.9, 0.45, 9.5), matAnod); blind.position.set(0, 1.65, -8); blind.rotation.x = 0.04; g.add(blind);
   for (const vx of [-1, 1]) { const corpsV = cyl(0.42, 7, matSombre), tige = cyl(0.24, 6, matAlu); corpsV.rotation.x = tige.rotation.x = Math.PI / 2;
     corpsV.position.set(vx * 1.95, -0.7, -4.5); tige.position.set(vx * 1.95, -0.7, -10.5); g.add(corpsV, tige); }
   const poignet = cyl(2.05, 1.2, matAnod); poignet.rotation.x = Math.PI / 2; poignet.position.z = -14.6; g.add(poignet);
-  const paume = new THREE.Mesh(boiteUV(4.0, 3.4, 3.2), matSombre); paume.position.z = -16.9; g.add(paume);
+  const paume = new THREE.Mesh(boiteUV(4.6, 3.8, 3.4), matTole); paume.position.z = -16.9; g.add(paume);
   for (let i = 0; i < 4; i++) { const doigt = new THREE.Mesh(boiteUV(0.85, 1.15, 2.4), matSombre); doigt.position.set(-1.45 + i * 0.97, 0.55, -19.2); doigt.rotation.x = -0.35; g.add(doigt);
     const art = new THREE.Mesh(boiteUV(0.9, 0.5, 0.7), matAlu); art.position.set(-1.45 + i * 0.97, 1.15, -18.4); g.add(art); }
   const pouce = new THREE.Mesh(boiteUV(0.9, 1.0, 2.0), matSombre); pouce.position.set(-sx * 2.2, -0.4, -17.6); pouce.rotation.y = sx * 0.5; g.add(pouce);
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.scale.setScalar(1.2); g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData = { sx, ext: 0, garde: 0 }; bras.push(g);
 }
 
@@ -484,10 +488,11 @@ function nouveau() {
   essaim.forEach(e => e.g.visible = false);
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
+  carcasses.splice(0).forEach(c => { scene.remove(c); c.geometry.dispose(); c.material.dispose(); });
   if (villesRef && batiments.some(b => b.tombe)) { for (const b of batiments) if (b.tombe) { b.tombe = false; for (const i of [b.i, b.j]) { if (i < 0) continue; villesRef.getMatrixAt(i, mB); mB.decompose(pB, qB, sB); sB.y = i === b.i ? b.h0 : b.h1; mB.compose(pB, qB, sB); villesRef.setMatrixAt(i, mB); } } villesRef.instanceMatrix.needsUpdate = true; }
   ruines.forEach(u => { u.tombe = false; u.k = 1; u.g.scale.y = 1; u.g.rotation.z = 0; });
   fissures = []; dessinFissures(); seis = []; tickets = []; J.debut = performance.now();
-  ticket(nuitN === 1 ? "QG : lutteur quadrupède signalé au nord, terrain vague devant toi." : type === "colosse" ? "QG : nuit " + nuitN + ". Un colosse, deux fois plus haut. Recule quand il se cabre." : type === "volant" ? "QG : nuit " + nuitN + ". Un volant. Il pique sur la vitre : pas de côté." : type === "colonie" ? "QG : nuit " + nuitN + ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières." : type === "amphibie" ? "QG : nuit " + nuitN + ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté." : "QG : nuit " + nuitN + ". Un lutteur plus lourd, plus rapide.");
+  ticket(nuitN === 1 ? "QG : lutteur quadrupède signalé au nord, dans la cité." : type === "colosse" ? "QG : nuit " + nuitN + ". Un colosse, deux fois plus haut. Recule quand il se cabre." : type === "volant" ? "QG : nuit " + nuitN + ". Un volant. Il pique sur la vitre : pas de côté." : type === "colonie" ? "QG : nuit " + nuitN + ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières." : type === "amphibie" ? "QG : nuit " + nuitN + ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté." : "QG : nuit " + nuitN + ". Un lutteur plus lourd, plus rapide.");
 }
 
 /* ================= messages ================= */
@@ -519,7 +524,7 @@ function separer() {
   majRuines(1 / 60);
   if (M && M.mordT > 0) M.mordT -= 1 / 60;
   if (!M || M.etat === "mort") return; separerEssaim(); tete.getWorldPosition(cW);
-  for (let it = 0; it < 6; it++) { let push = null, best = 0;
+  for (let it = 0; it < 12; it++) { let push = null, best = 0;
     for (const [p, r] of spheresMonstre()) for (const c of CAB) { const cy = cW.y + c.dy, dx = p.x - cW.x, dy = p.y - cy, dz = p.z - cW.z, d = Math.hypot(dx, dy, dz), pen = r + c.r - d;
       if (pen > best) { best = pen; const h = Math.hypot(dx, dz) || 1; push = M.type === "volant" ? new THREE.Vector3(dx, Math.max(0, dy), dz).normalize().multiplyScalar(pen + 0.2) : new THREE.Vector3(dx / h * pen, 0, dz / h * pen); } }
     if (!push) break; if (best > 0.5 && (M.etat === "charge" || M.etat === "frappe") && !(M.mordT > 0) && M.type !== "colonie") morsure();
@@ -676,7 +681,7 @@ function appui(k) { Son.init(); if (keys[k]) return; keys[k] = true; if (mode ==
 function essaieAction(k) { const av = { frappeT: J.frappeT, esq: J.esq, laserC: J.laserC, eau: J.eau, mis: J.mis }; UNE_FOIS[k](); return J.frappeT !== av.frappeT || J.esq !== av.esq || J.laserC !== av.laserC || J.eau !== av.eau || J.mis !== av.mis; }
 function majTampon(dt) { for (const k in tampon) { tampon[k] -= dt; if (tampon[k] <= 0) delete tampon[k]; else if (mode === "combat" && essaieAction(k)) delete tampon[k]; } }
 function relache(k) { keys[k] = false; }
-const CARTE = { ArrowUp: "w", KeyW: "w", ArrowLeft: "q", KeyA: "q", ArrowRight: "d", KeyD: "d", ArrowDown: "s", KeyS: "s", Space: "frappe", KeyE: "laser", KeyF: "laser", ShiftLeft: "laser", ShiftRight: "laser", KeyR: "vannes", KeyC: "missile" };
+const CARTE = { ArrowUp: "w", KeyW: "w", ArrowLeft: "q", KeyA: "q", ArrowRight: "d", KeyD: "d", ArrowDown: "s", KeyS: "s", Space: "missile", KeyE: "laser", KeyF: "laser", ShiftLeft: "laser", ShiftRight: "laser", KeyR: "vannes", KeyC: "missile" };
 addEventListener("keydown", e => { const m = CARTE[e.code]; if (m) { e.preventDefault(); dernierAppareil = "clavier"; appui(m); } });
 addEventListener("keyup", e => { const m = CARTE[e.code]; if (m) relache(m); });
 /* manette standard : stick gauche marche et esquives, stick droit regard, gâchette droite poing, gâchette gauche laser */
@@ -1021,7 +1026,7 @@ function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
   const carteE = (id, nom, img) => `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? `<img src="img/${img}.jpg" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`;
   carte.innerHTML = `<h1>Cabine</h1><div class="choix">${carteE("partie", "Partie", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}</div>
-  <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "C"}</div></div>
+  <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div></div>
   <button class="tenir" id="go"><i></i>Maintenir pour allumer</button>`;
   carte.querySelectorAll("[data-choix]").forEach(bt => bt.onclick = () => { choix = bt.dataset.choix; carte.querySelectorAll("[data-choix]").forEach(x => x.classList.toggle("fait", x === bt)); Son.init(); Son.relais(); });
   tenir($("go"), () => { nuitN = choix === "partie" ? 1 : ENNEMIS.findIndex(e => e[0] === choix) + 1; ecran.classList.remove("titre"); demarrer(); });
@@ -1066,9 +1071,13 @@ function boucle(t) {
     tete.position.y = lerp(tete.position.y, J.chute ? 14 : 55 + Math.abs(Math.sin(J.pasPh * Math.PI)) * 0.6, 1 - Math.pow(0.05, dt));
     /* bras et manettes */
     bras.forEach(b => { const u = b.userData, actif = J.frappeT > 0 && Math.sign(J.frappeCote) === u.sx;
-      const ext = actif ? Math.sin(clamp((0.55 - J.frappeT) / 0.55, 0, 1) * Math.PI) : 0; u.ext = lerp(u.ext, ext, 1 - Math.exp(-60 * dtr)); u.garde = lerp(u.garde, J.garde ? 1 : 0, 1 - Math.exp(-10 * dtr));
-      b.position.set(u.sx * lerp(7, 3.5, u.garde), lerp(-12, -3, Math.max(u.garde, u.ext)) + u.ext * 3, -2 - u.ext * 26); b.rotation.x = u.garde * 0.5 - u.ext * 0.08;
-      b.rotation.y = -u.sx * (u.garde * 0.6 + u.ext * 0.12) + J.lacet * u.ext * 0.8; });
+      const e = 0.55 - J.frappeT, ext = actif ? (e < 0.12 ? e / 0.12 : e < 0.32 ? 1 : Math.max(0, 1 - (e - 0.32) / 0.23)) : 0; /* jaillit en 0,12 s, reste tendu 0,2 s, revient */ u.ext = lerp(u.ext, ext, 1 - Math.exp(-60 * dtr)); u.garde = lerp(u.garde, J.garde ? 1 : 0, 1 - Math.exp(-10 * dtr));
+      /* au repos sous la vitre ; au coup, le bras monte dans le champ et le poing converge vers la croix, 45 m devant */
+      /* le poing suit le cadrage de la souris : il part vers le point visé par la croix, 45 m devant l'œil */
+      b.position.set(u.sx * lerp(lerp(8, 3.5, u.garde), 3.4, u.ext), lerp(lerp(-15, -4, u.garde), -3.2, u.ext), -1 - u.ext * 16);
+      camera.getWorldPosition(oeilB); camera.getWorldDirection(visB); cibleB.copy(oeilB).addScaledVector(visB, 45); tete.worldToLocal(cibleB); cibleB.sub(b.position);
+      const yaw = Math.atan2(-cibleB.x, -cibleB.z), pitch = Math.atan2(cibleB.y, Math.hypot(cibleB.x, cibleB.z));
+      b.rotation.order = "YXZ"; b.rotation.y = lerp(-u.sx * u.garde * 0.6, yaw, u.ext); b.rotation.x = lerp(u.garde * 0.5, pitch, u.ext); });
     mancheG.rotation.x = keys.w ? -0.35 : keys.s ? 0.3 : 0; mancheG.rotation.z = keys.q ? 0.3 : keys.d ? -0.3 : 0;
     mancheD.rotation.x = J.frappeT > 0 ? -0.5 : J.garde ? 0.35 : 0;
     const alarme = J.chute || J.arret > 0 || J.ch > 80 || Math.abs(J.eq) > .7 || M.etat === "menace";
@@ -1087,4 +1096,4 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
+window.__cabine = { bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
