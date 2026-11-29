@@ -8,6 +8,9 @@ import { GTAOPass } from "./jsm/postprocessing/GTAOPass.js";
 import { ShaderPass } from "./jsm/postprocessing/ShaderPass.js";
 
 const $ = id => document.getElementById(id);
+{ const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); } };
+  THREE.DefaultLoadingManager.onProgress = (u, n, t) => { if (barre) barre.style.width = Math.round(n / t * 100) + "%"; };
+  THREE.DefaultLoadingManager.onLoad = fini; setTimeout(fini, 15000); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -55,11 +58,13 @@ const heure = new Date().getHours() + new Date().getMinutes() / 60;
 const nuit = heure < 6.5 || heure >= 20.5, crepu = !nuit && (heure < 8.5 || heure >= 17.5);
 const cielHaut = new THREE.Color(nuit ? 0x0b1220 : crepu ? 0x3f4a63 : 0x7f95a6);
 const cielBas = new THREE.Color(nuit ? 0x26303d : crepu ? 0x8f7a6a : 0x7d7f80);
-scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0011);
+scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0016);
 scene.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5)); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5));
 const soleil = new THREE.DirectionalLight(crepu ? 0xffb27a : 0xffe2c4, nuit ? 0.25 : crepu ? 1.4 : 1.5);
 soleil.position.set(260, crepu ? 160 : 420, 120); soleil.target.position.set(0, 0, -250); scene.add(soleil, soleil.target);
-{ const s2 = soleil.clone(); s2.castShadow = false; s2.target = new THREE.Object3D(); s2.target.position.set(0, 0, -250); sceneCab.add(s2, s2.target); }
+const soleilCab = soleil.clone(); soleilCab.target = new THREE.Object3D(); sceneCab.add(soleilCab, soleilCab.target); soleilCab.castShadow = !tactile;
+Object.assign(soleilCab.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 }); soleilCab.shadow.mapSize.set(1024, 1024); soleilCab.shadow.bias = -0.0005; soleilCab.shadow.normalBias = 0.02;
+const dirSoleil = new THREE.Vector3(260, crepu ? 160 : 420, 120).normalize();
 soleil.castShadow = true; soleil.shadow.mapSize.set(1024, 1024); Object.assign(soleil.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 50, far: 1200 }); soleil.shadow.bias = -0.0008;
 
 /* éclairage d'environnement : panorama HDR réel (Poly Haven, CC0), choisi selon l'heure du joueur */
@@ -80,7 +85,7 @@ const repliPeau = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#3a3d32"; 
 const repliFacade = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#4a4d50"; g.fillRect(0, 0, w, h); for (let y = 8; y < h; y += 32) for (let x = 8; x < w; x += 32) { g.fillStyle = Math.random() < (nuit ? .25 : .05) ? "#e9c46a" : "#1d2228"; g.fillRect(x, y, 16, 18); } });
 const repliSol = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#26292c"; g.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
 const nrm = (n, r) => { const t = loader.load(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); return t; };
-const tPeauAmph = tex("peau_amphibie", [2, 2], repliPeau), tPeauCol = tex("peau_colosse", [2, 2], repliPeau), tPeauVol = tex("peau_volant", [2, 2], repliPeau);
+const tPeauAmph = tex("peau_amphibie", [2, 2], repliPeau), tPeauCol = tex("peau_colosse", [2, 2], repliPeau), tPeauVol = tex("peau_volant", [2, 2], repliPeau), tPeauColo = tex("peau_colonie", [2, 2], repliPeau);
 const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliPeau), tFacade = tex("facades", [1, 1], repliFacade), tSol = tex("sol", [60, 60], repliSol);
 
 /* ================= ciel ================= */
@@ -92,12 +97,13 @@ const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliP
     fragmentShader: "uniform vec3 h;uniform vec3 b;uniform float t;uniform vec3 sd;uniform float nuit;varying vec3 p;float hs(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}float ns(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.0-2.0*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}float fbm(vec2 q){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*ns(q);q*=2.03;a*=0.5;}return v;}void main(){float y=p.y;float k=clamp(y*2.2+0.1,0.0,1.0);vec3 c=mix(b,h,k);float s=max(dot(p,sd),0.0);c+=vec3(1.0,0.75,0.5)*pow(s,40.0)*(1.0-nuit)*0.8+vec3(1.0,0.6,0.35)*pow(s,6.0)*0.25*(1.0-nuit);if(y>0.0){vec2 q=p.xz/(y+0.12)*1.6+vec2(t*0.01,0.0);float n=smoothstep(0.45,0.85,fbm(q));vec3 nc=mix(b*0.9,vec3(1.0,0.85,0.7),0.35*(1.0-nuit));c=mix(c,nc,n*0.75*smoothstep(0.0,0.25,y));}if(nuit>0.5&&y>0.1){float st=step(0.9985,hs(floor(p.xz/(y+0.2)*300.0)));c+=vec3(st)*0.8;}gl_FragColor=vec4(c,1.0);}" });
   const dome = new THREE.Mesh(geo, mat); scene.add(dome); window.__ciel = mat;
   /* jour et crépuscule : panorama photographique (pellicule inversible), répété en miroir pour effacer la couture */
-  if (!nuit) loader.load(["tex/ciel.jpg", "tex/ciel2.jpg", "tex/ciel3.jpg"][Math.floor(Math.random() * 3)], t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(3, 1.7); t.offset.set(0, -0.7);
+  loader.load(nuit ? "tex/ciel_nuit.jpg" : ["tex/ciel.jpg", "tex/ciel2.jpg", "tex/ciel3.jpg"][Math.floor(Math.random() * 3)], t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(3, 1.7); t.offset.set(0, -0.7);
     dome.material = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, color: crepu ? 0xffffff : 0xd6dde2 }); });
 }
 const ciel = window.__ciel;
 
 /* ================= sol et ville ================= */
+const batiments = []; let villesRef = null;
 /* sol : la même dalle tirée à deux échelles et deux angles, mêlées par un masque de grande taille, pour casser la répétition */
 const matSol = new THREE.MeshStandardMaterial({ map: tSol, color: 0x8a8884, normalMap: nrm("n_sol", 60), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.9 });
 matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `
@@ -138,15 +144,15 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     const w = 22 + rnd() * 26, d = 22 + rnd() * 26, h = 18 + Math.pow(rnd(), 2) * 120;
     p.set(x, 0, z); s.set(w, h, d); q.identity();
     const coul = new THREE.Color().setHSL(0.07 + rnd() * 0.08, 0.05 + rnd() * 0.08, 0.26 + rnd() * 0.2);
-    m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul);
+    m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); batiments.push({ x, z, hw: w / 2, hd: d / 2, i: k - 1, j: -1, tombe: false, h0: h, h1: 0 });
     /* gradin en retrait sur un immeuble sur deux, puis édicule technique et château d'eau sur le toit */
     let top = h, tw = w, td = d;
-    if (rnd() < 0.5 && k < N) { tw = w * (0.55 + rnd() * 0.25); td = d * (0.55 + rnd() * 0.25); const h2 = h * (0.15 + rnd() * 0.35); p.set(x, h, z); s.set(tw, h2, td); m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); top = h + h2; }
+    if (rnd() < 0.5 && k < N) { tw = w * (0.55 + rnd() * 0.25); td = d * (0.55 + rnd() * 0.25); const h2 = h * (0.15 + rnd() * 0.35); p.set(x, h, z); s.set(tw, h2, td); m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); top = h + h2; batiments[batiments.length - 1].j = k - 1; batiments[batiments.length - 1].h1 = h2; }
     if (nToit < NT) { p.set(x + (rnd() - .5) * tw * 0.4, top, z + (rnd() - .5) * td * 0.4); s.set(4 + rnd() * 5, 2.5 + rnd() * 3, 4 + rnd() * 5); m.compose(p, q, s); toits.setMatrixAt(nToit++, m); }
     if (rnd() < 0.35 && nCuve < NT) { p.set(x + (rnd() - .5) * tw * 0.5, top, z + (rnd() - .5) * td * 0.5); s.set(1, 1, 1); m.compose(p, q, s); cuves.setMatrixAt(nCuve++, m); }
   }
   { const av = new Float32Array(N * 2); for (let i = 0; i < N * 2; i++) av[i] = rnd(); box.setAttribute("aVar", new THREE.InstancedBufferAttribute(av, 2)); }
-  villes.count = k; scene.add(villes); toits.count = nToit; cuves.count = nCuve; scene.add(toits, cuves);
+  villes.count = k; scene.add(villes); villesRef = villes; toits.count = nToit; cuves.count = nCuve; scene.add(toits, cuves);
   villes.castShadow = villes.receiveShadow = toits.castShadow = cuves.castShadow = true;
   /* repères d'échelle humaine : lampadaires de 12 m tous les 20 m, voitures, pylônes de 45 m */
   const nL = 94, mGris = new THREE.MeshStandardMaterial({ color: 0x3a3a38, roughness: 0.7, metalness: 0.4 });
@@ -175,6 +181,33 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     py.traverse(o => { if (o.isMesh) o.castShadow = true; }); scene.add(py); }
 }
 
+/* ================= ruines dans l'arène =================
+   level-design : sept carcasses d'immeubles éventrés, obstacles et outils ; game-ai : la charge qui finit dedans assomme le monstre */
+const ruines = [];
+{ const tR = loader.load("tex/rdc.jpg", t => t.colorSpace = THREE.SRGBColorSpace); tR.wrapS = tR.wrapT = THREE.RepeatWrapping; tR.repeat.set(1, 1.5); const matR = new THREE.MeshStandardMaterial({ map: tR, color: 0xb8b4ac, roughness: 0.92, normalMap: nrm("n_sol", 3) }); let gr = 11; const rr = () => (gr = (gr * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.3, R = 120 + rr() * 90, x = Math.sin(a) * R, z = -250 + Math.cos(a) * R; if (Math.abs(x) < 35) continue;
+    const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); const w = 18 + rr() * 10, h = 22 + rr() * 16;
+    for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(w * (1 - k * 0.25), h * (0.55 - k * 0.12), w * (0.9 - k * 0.2)), matR); b.position.set((rr() - .5) * 4, h * (0.27 + k * 0.42) * (1 - k * 0.1), (rr() - .5) * 4); b.rotation.set((rr() - .5) * 0.12, rr() * 3, (rr() - .5) * 0.15); b.castShadow = b.receiveShadow = true; g.add(b); }
+    ruines.push({ g, r: w * 0.6, tombe: false, k: 1 }); } }
+const mB = new THREE.Matrix4(), pB = new THREE.Vector3(), qB = new THREE.Quaternion(), sB = new THREE.Vector3();
+function effondre(b) { b.tombe = true; for (const i of [b.i, b.j]) { if (i < 0) continue; villesRef.getMatrixAt(i, mB); mB.decompose(pB, qB, sB); if (i === b.j) sB.y = 0.01; else sB.y *= 0.22; mB.compose(pB, qB, sB); villesRef.setMatrixAt(i, mB); }
+  villesRef.instanceMatrix.needsUpdate = true; const c = new THREE.Vector3(b.x, 0, b.z); poussiere(c); poussiere(c.clone().add(new THREE.Vector3(12, 0, 0))); poussiere(c.clone().add(new THREE.Vector3(-12, 0, 8))); Son.joue("effondrement", 1); seisPic(110); J.secousse += 1.5; }
+function sortBat(pos, r) { let touche = null; for (const b of batiments) { if (b.tombe) continue; const cx = clamp(pos.x, b.x - b.hw, b.x + b.hw), cz = clamp(pos.z, b.z - b.hd, b.z + b.hd), dx = pos.x - cx, dz = pos.z - cz, d = Math.hypot(dx, dz);
+    if (d < r) { if (d > 0.01) { pos.x = cx + dx / d * r; pos.z = cz + dz / d * r; } else { pos.x = b.x + (pos.x > b.x ? b.hw + r : -b.hw - r); } touche = b; } } return touche; }
+function majVille() { if (!villesRef || !M) return;
+  sortBat(robot.position, 10);
+  if (M.type !== "volant" && M.etat !== "mort") { const b = sortBat(M.pos, 16 * monstre.scale.x); if (b && M.etat === "charge") { effondre(b); M.etat = "recul"; M.t = 5; M.faible = 5; M.vit = 0; ticket("Il charge dans l'immeuble et s'assomme."); } }
+}
+function majRuines(dt) {
+  majVille();
+  for (const u of ruines) { if (u.tombe && u.k > 0.22) { u.k = Math.max(0.22, u.k - dt * 0.6); u.g.scale.y = u.k; u.g.rotation.z = (1 - u.k) * 0.15; }
+    const rp = u.g.position, e = monstre.scale.x;
+    if (M && M.etat !== "mort" && M.type !== "volant") { const dx = M.pos.x - rp.x, dz = M.pos.z - rp.z, d = Math.hypot(dx, dz) || 1, lim = u.r * u.k + 14 * e;
+      if (d < lim) { M.pos.x = rp.x + dx / d * lim; M.pos.z = rp.z + dz / d * lim;
+        if (M.etat === "charge" && !u.tombe) { u.tombe = true; M.etat = "recul"; M.t = 5; M.faible = 5; M.vit = 0; Son.joue("effondrement", 1); Son.impact(); poussiere(rp); poussiere(new THREE.Vector3(rp.x + 10, 0, rp.z)); seisPic(100); J.secousse += 1.2; ticket("Il charge dans l'immeuble et s'assomme."); } } }
+    const dx = robot.position.x - rp.x, dz = robot.position.z - rp.z, d = Math.hypot(dx, dz) || 1, lim = u.r * u.k + 9;
+    if (d < lim) { robot.position.x = rp.x + dx / d * lim; robot.position.z = rp.z + dz / d * lim; } }
+}
 /* ================= robot du joueur et cabine ================= */
 const robot = new THREE.Group(); scene.add(robot);            /* pieds au sol, avant = -z */
 const tete = new THREE.Group(); tete.position.set(0, 55, 0); robot.add(tete);
@@ -182,6 +215,7 @@ const regard = new THREE.Group(); tete.add(regard); regard.add(camera); camera.p
 const matTole = new THREE.MeshStandardMaterial({ map: tTole, normalMap: nrm("n_tole", 1), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.7, metalness: 0.45 });
 const matSombre = new THREE.MeshStandardMaterial({ color: 0x2e3729, roughness: 0.8, metalness: 0.3 });
 const cab = new THREE.Group(); racineCab.add(cab);
+setTimeout(() => cab.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } }), 0);
 /* UV à l'échelle réelle : un panneau de tôle mesure 1,6 m sur chaque face, sans étirement */
 const boiteUV = (w, h, d, k = 1.6) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / k, uv.getY(i) * dims[f][1] / k); } return g; };
@@ -260,11 +294,28 @@ const lampeCab = new THREE.PointLight(0xffd9a0, 1.6, 8); lampeCab.position.set(0
 const bras = [];
 for (const sx of [-1, 1]) {
   const g = new THREE.Group(); g.position.set(sx * 7, -8, -2); tete.add(g);
-  const av = new THREE.Mesh(boiteUV(3.2, 3.2, 16), matTole); av.position.z = -8; g.add(av);
-  const poing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4.2, 4.2), matSombre); poing.position.z = -17.5; g.add(poing);
+  const cyl = (r, L, mat) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 18), mat);
+  const coude = cyl(2.0, 3.6, matAnod); coude.rotation.z = Math.PI / 2; g.add(coude);
+  const av = new THREE.Mesh(boiteUV(3.4, 3.0, 13), matTole); av.position.z = -7.5; g.add(av);
+  const blind = new THREE.Mesh(boiteUV(3.9, 0.45, 9.5), matAnod); blind.position.set(0, 1.65, -8); blind.rotation.x = 0.04; g.add(blind);
+  for (const vx of [-1, 1]) { const corpsV = cyl(0.42, 7, matSombre), tige = cyl(0.24, 6, matAlu); corpsV.rotation.x = tige.rotation.x = Math.PI / 2;
+    corpsV.position.set(vx * 1.95, -0.7, -4.5); tige.position.set(vx * 1.95, -0.7, -10.5); g.add(corpsV, tige); }
+  const poignet = cyl(2.05, 1.2, matAnod); poignet.rotation.x = Math.PI / 2; poignet.position.z = -14.6; g.add(poignet);
+  const paume = new THREE.Mesh(boiteUV(4.0, 3.4, 3.2), matSombre); paume.position.z = -16.9; g.add(paume);
+  for (let i = 0; i < 4; i++) { const doigt = new THREE.Mesh(boiteUV(0.85, 1.15, 2.4), matSombre); doigt.position.set(-1.45 + i * 0.97, 0.55, -19.2); doigt.rotation.x = -0.35; g.add(doigt);
+    const art = new THREE.Mesh(boiteUV(0.9, 0.5, 0.7), matAlu); art.position.set(-1.45 + i * 0.97, 1.15, -18.4); g.add(art); }
+  const pouce = new THREE.Mesh(boiteUV(0.9, 1.0, 2.0), matSombre); pouce.position.set(-sx * 2.2, -0.4, -17.6); pouce.rotation.y = sx * 0.5; g.add(pouce);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   g.userData = { sx, ext: 0, garde: 0 }; bras.push(g);
 }
 
+/* lance-missiles sur l'épaule droite : caisson de tôle, quatre tubes, ogives visibles */
+const pod = new THREE.Group(); pod.position.set(7.2, -2.2, 0.8); tete.add(pod);
+{ const caisson = new THREE.Mesh(boiteUV(3.4, 3.0, 4.6), matTole); pod.add(caisson); const bord = new THREE.Mesh(boiteUV(3.6, 3.2, 0.3), matAnod); bord.position.z = -2.35; pod.add(bord); }
+const ogives = []; for (let i = 0; i < 4; i++) { const x = (i % 2 - 0.5) * 1.4, y = (Math.floor(i / 2) - 0.5) * 1.3;
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 16), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.9 })); tube.rotation.x = Math.PI / 2; tube.position.set(x, y, -2.45); pod.add(tube);
+  const og = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.9, 14), new THREE.MeshStandardMaterial({ color: 0x9a3a22, roughness: 0.5, metalness: 0.4 })); og.rotation.x = -Math.PI / 2; og.position.set(x, y, -2.3); pod.add(og); ogives.push(og); }
+pod.traverse(o => { if (o.isMesh) o.castShadow = true; });
 /* ================= le lutteur quadrupède ================= */
 const matPeau = new THREE.MeshStandardMaterial({ map: tPeau, normalMap: nrm("n_peau", 2), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 0.55, metalness: 0.05, color: 0xf4f0e4 });
 matPeau.onBeforeCompile = sh => {
@@ -416,20 +467,25 @@ const Son = {
 const keys = {};
 let nuitN = 1;
 let mode = "allumage", J, M, tickets = [], seis = [], fissures = [];
+/* points de vie par type, réglés au joueur simulé : volant ×2,5 (19 s → visé 50 s), amphibie et colonie ×1,6 */
+const PV = { lutteur: 1, colosse: 0.9, volant: 2.5, amphibie: 1.4, colonie: 3 };
 function nouveau() {
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
   J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -0.25 : -0.13, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
-        pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0 };
+        pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: 4, misT: 0 }; ogives.forEach(o => o.visible = true);
   const type = ["lutteur", "colosse", "volant", "amphibie", "colonie"][(nuitN - 1) % 5], colosse = type === "colosse", volant = type === "volant";
   monstre.scale.setScalar(colosse ? 1.6 : type === "colonie" ? 0.75 : 1); monstre.position.y = 0; matPeau.color.setHex(colosse ? 0x9fa8b0 : volant ? 0xb8a490 : type === "amphibie" ? 0x7f9c84 : type === "colonie" ? 0xc4ab78 : 0x9c988a);
   /* amphibie, d'après les planches : peau mouillée photographiée, luisante ; crête d'épines courtes au lieu des plaques ; tête plus large et plus plate */
-  const amph = type === "amphibie"; matPeau.map = amph ? tPeauAmph : colosse ? tPeauCol : volant ? tPeauVol : tPeau; matPeau.needsUpdate = true; matPeau.roughness = amph ? 0.22 : 0.55; if (amph) matPeau.color.setHex(0xd8dccc);
+  const amph = type === "amphibie"; matPeau.roughness = amph ? 0.3 : 0.8; matPeau.envMapIntensity = amph ? 0.9 : 0.45; matPeau.color.multiplyScalar(amph ? 0.85 : 0.72);
+  matPeau.map = amph ? tPeauAmph : colosse ? tPeauCol : volant ? tPeauVol : type === "colonie" ? tPeauColo : tPeau; matPeau.needsUpdate = true; if (amph) matPeau.color.setHex(0xd8dccc);
   const epinesDos = type === "lutteur" || amph; plaques.forEach((c, i) => { c.visible = !epinesDos; }); epines.forEach(e => { e.visible = epinesDos; e.scale.setScalar(amph ? 0.45 : 1); }); tetM.scale.set(amph ? 1.3 : 1, amph ? 0.72 : 1, 1);
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
-  M = { type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -520), cap: 0, hp: 2400 + (nuitN - 1) * 700, hpMax: 2400 + (nuitN - 1) * 700, etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
+  M = { type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -400), cap: 0, hp: (4800 + (nuitN - 1) * 1400) * PV[type], hpMax: (4800 + (nuitN - 1) * 1400) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
   essaim.forEach(e => e.g.visible = false);
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
+  if (villesRef && batiments.some(b => b.tombe)) { for (const b of batiments) if (b.tombe) { b.tombe = false; for (const i of [b.i, b.j]) { if (i < 0) continue; villesRef.getMatrixAt(i, mB); mB.decompose(pB, qB, sB); sB.y = i === b.i ? b.h0 : b.h1; mB.compose(pB, qB, sB); villesRef.setMatrixAt(i, mB); } } villesRef.instanceMatrix.needsUpdate = true; }
+  ruines.forEach(u => { u.tombe = false; u.k = 1; u.g.scale.y = 1; u.g.rotation.z = 0; });
   fissures = []; dessinFissures(); seis = []; tickets = []; J.debut = performance.now();
   ticket(nuitN === 1 ? "QG : lutteur quadrupède signalé au nord, terrain vague devant toi." : type === "colosse" ? "QG : nuit " + nuitN + ". Un colosse, deux fois plus haut. Recule quand il se cabre." : type === "volant" ? "QG : nuit " + nuitN + ". Un volant. Il pique sur la vitre : pas de côté." : type === "colonie" ? "QG : nuit " + nuitN + ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières." : type === "amphibie" ? "QG : nuit " + nuitN + ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté." : "QG : nuit " + nuitN + ". Un lutteur plus lourd, plus rapide.");
 }
@@ -460,6 +516,7 @@ function penetration() { tete.getWorldPosition(cW); let max = 0;
   for (const [p, r] of spheresMonstre()) for (const c of CAB) { const d = Math.hypot(p.x - cW.x, p.y - (cW.y + c.dy), p.z - cW.z), pen = r + c.r - d; if (pen > max) max = pen; } return max; }
 function morsure() { M.mordT = 3; machoire.rotation.x = 0.5; setTimeout(() => machoire.rotation.x = 0, 180); fissurer(); fissurer(); fissurer(); gel = 0.12; J.secousse += 3; rouge = 0.6; Son.impact(); Son.joue("metal" + (Math.random() * 4 | 0), 0.9); ticket("La gueule claque contre la vitre."); }
 function separer() {
+  majRuines(1 / 60);
   if (M && M.mordT > 0) M.mordT -= 1 / 60;
   if (!M || M.etat === "mort") return; separerEssaim(); tete.getWorldPosition(cW);
   for (let it = 0; it < 6; it++) { let push = null, best = 0;
@@ -505,7 +562,7 @@ function fissurer() {
 const peut = () => mode === "combat" && !J.chute && J.arret <= 0;
 function frapper() {
   if (!peut() || J.frappeT > 0 || J.garde) return;
-  J.frappeT = 0.9; J.frappeCote = -J.frappeCote; J.ch = Math.min(100, J.ch + 13); Son.bruit(0.6, 500, 0.3, 0.7);
+  J.frappeT = 0.55; J.frappeCote = -J.frappeCote; J.ch = Math.min(100, J.ch + 13); Son.bruit(0.6, 500, 0.3, 0.7);
   const t = performance.now() / 1000; J.dernFrappe = t;
 }
 function resoudreFrappe() {
@@ -574,6 +631,26 @@ function testeLaser(dernier) {
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket({ lutteur: "Le lutteur", colosse: "Le colosse", volant: "Le volant", amphibie: "L'amphibie", colonie: "La reine" }[M.type] + " s'effondre."); }
   return true;
 }
+const vols = [], gMis = new THREE.CylinderGeometry(0.4, 0.4, 3.2, 10).rotateX(Math.PI / 2), mMis = new THREE.MeshStandardMaterial({ color: 0x6d6e66, roughness: 0.5, metalness: 0.6, emissive: 0x000000 });
+function missiles() { if (!peut() || J.mis <= 0) { if (J.mis <= 0) Son.bip(); return; }
+  for (let i = 0; i < J.mis; i++) { const k = 4 - J.mis + i, p0 = new THREE.Vector3(); ogives[k].getWorldPosition(p0); ogives[k].visible = false;
+    const m = new THREE.Mesh(gMis, mMis); m.position.copy(p0); scene.add(m);
+    const v = avant().multiplyScalar(30).add(new THREE.Vector3(0, 22 + i * 3, 0)).add(new THREE.Vector3((i - 1.5) * 4, 0, 0));
+    vols.push({ m, v, t: -i * 0.18, fum: 0 }); }
+  J.mis = 0; J.misT = 12; J.ch = Math.min(100, J.ch + 15); Son.joue("charge", 0.8, 0.6); ticket("Salve de missiles."); }
+function majMissiles(dt) {
+  if (J.misT > 0) { J.misT -= dt; if (J.misT <= 0) { J.mis = 4; ogives.forEach(o => o.visible = true); Son.bip(); } }
+  for (let i = vols.length - 1; i >= 0; i--) { const u = vols[i]; u.t += dt; if (u.t < 0) continue;
+    const cible = new THREE.Vector3(); if (M.faible > 0) pointFaible.getWorldPosition(cible); else { corps.getWorldPosition(cible); cible.y += 38 * monstre.scale.x; }
+    const vers = cible.clone().sub(u.m.position), d = vers.length(), vit = Math.min(120, 30 + u.t * 140);
+    u.v.lerp(vers.normalize().multiplyScalar(vit), 1 - Math.exp(-(u.t > 0.35 ? 6 : 0.5) * dt)); u.m.position.addScaledVector(u.v, dt); u.m.lookAt(u.m.position.clone().add(u.v));
+    u.fum -= dt; if (u.fum <= 0 && u.t > 0.25) { u.fum = 0.03; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tPous, color: 0xd8d2c8, transparent: true, depthWrite: false, opacity: 0.55 })); sp.position.copy(u.m.position); sp.scale.setScalar(2.5); sp.userData = { v: new THREE.Vector3(0, 1.5, 0), t: 0, d: 1.4, vap: true }; scene.add(sp); etins.push(sp); }
+    if (d < 9 * monstre.scale.x || u.t > 6 || M.etat === "mort") { scene.remove(u.m); vols.splice(i, 1); if (M.etat === "mort") continue;
+      etincelles(u.m.position, 22); poussiere(u.m.position); Son.impact(); J.secousse += 0.5;
+      const dg = M.faible > 0 ? 210 : 70; M.hp -= dg; if (M.faible > 0) { M.flinch = 1; gel = 0.05; }
+      if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
+      if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket("Il s'effondre sous les missiles."); } } }
+}
 function majLaser(dt) {
   if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="laser"]')?.classList.remove("vide"); } }
   if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="laser"]')?.classList.add("vide"); } }
@@ -591,15 +668,15 @@ function esquive(dir) {
   J.esqDir.copy(dir === "s" ? f.multiplyScalar(-1) : r.multiplyScalar(dir === "q" ? -1 : 1)); J.esq = 2.0;
   J.ch = Math.min(100, J.ch + 5); J.eq += (Math.random() - .5) * .3; Son.pas(); J.secousse += 0.5;
 }
-const UNE_FOIS = { frappe: frapper, laser: laser, vannes: () => vannes(), q: () => esquive("q"), d: () => esquive("d"), s: () => esquive("s") };
+const UNE_FOIS = { frappe: frapper, laser: laser, vannes: () => vannes(), missile: () => missiles(), q: () => esquive("q"), d: () => esquive("d"), s: () => esquive("s") };
 /* entrées (skill input-systems) : actions nommées par intention, clavier lu par position physique (AZERTY et QWERTY identiques),
    manette avec zone morte radiale, appuis mémorisés 0,15 s de temps de jeu quand l'action est encore indisponible */
 const TAMPON = 0.15, tampon = {};
 function appui(k) { Son.init(); if (keys[k]) return; keys[k] = true; if (mode === "combat" && UNE_FOIS[k]) { if (!essaieAction(k)) tampon[k] = TAMPON; } }
-function essaieAction(k) { const av = { frappeT: J.frappeT, esq: J.esq, laserC: J.laserC, eau: J.eau }; UNE_FOIS[k](); return J.frappeT !== av.frappeT || J.esq !== av.esq || J.laserC !== av.laserC || J.eau !== av.eau; }
+function essaieAction(k) { const av = { frappeT: J.frappeT, esq: J.esq, laserC: J.laserC, eau: J.eau, mis: J.mis }; UNE_FOIS[k](); return J.frappeT !== av.frappeT || J.esq !== av.esq || J.laserC !== av.laserC || J.eau !== av.eau || J.mis !== av.mis; }
 function majTampon(dt) { for (const k in tampon) { tampon[k] -= dt; if (tampon[k] <= 0) delete tampon[k]; else if (mode === "combat" && essaieAction(k)) delete tampon[k]; } }
 function relache(k) { keys[k] = false; }
-const CARTE = { ArrowUp: "w", KeyW: "w", ArrowLeft: "q", KeyA: "q", ArrowRight: "d", KeyD: "d", ArrowDown: "s", KeyS: "s", Space: "frappe", KeyE: "laser", KeyF: "laser", ShiftLeft: "laser", ShiftRight: "laser", KeyR: "vannes" };
+const CARTE = { ArrowUp: "w", KeyW: "w", ArrowLeft: "q", KeyA: "q", ArrowRight: "d", KeyD: "d", ArrowDown: "s", KeyS: "s", Space: "frappe", KeyE: "laser", KeyF: "laser", ShiftLeft: "laser", ShiftRight: "laser", KeyR: "vannes", KeyC: "missile" };
 addEventListener("keydown", e => { const m = CARTE[e.code]; if (m) { e.preventDefault(); dernierAppareil = "clavier"; appui(m); } });
 addEventListener("keyup", e => { const m = CARTE[e.code]; if (m) relache(m); });
 /* manette standard : stick gauche marche et esquives, stick droit regard, gâchette droite poing, gâchette gauche laser */
@@ -609,7 +686,7 @@ function majManette(dt) {
   const p = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(g => g && g.connected); if (!p || !J) return;
   const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.5));
   const [lx, ly] = zoneMorte(p.axes[0] || 0, p.axes[1] || 0), [rx, ry] = zoneMorte(p.axes[2] || 0, p.axes[3] || 0);
-  const etat = { frappe: b(7) || b(0), laser: b(6) || b(2), vannes: b(3), w: ly < -0.5 || b(12), s: ly > 0.7 || b(13) || b(1), q: lx < -0.7 || b(4) || b(14), d: lx > 0.7 || b(5) || b(15) };
+  const etat = { frappe: b(7) || b(0), laser: b(6) || b(2), vannes: b(3), missile: b(11) || b(9), w: ly < -0.5 || b(12), s: ly > 0.7 || b(13) || b(1), q: lx < -0.7 || b(4) || b(14), d: lx > 0.7 || b(5) || b(15) };
   for (const k in etat) { if (etat[k] && !padAvant[k]) { dernierAppareil = "manette"; appui(k); } else if (!etat[k] && padAvant[k]) relache(k); padAvant[k] = etat[k]; }
   if (rx || ry) { dernierAppareil = "manette"; J.lacet = clamp(J.lacet - rx * 2.4 * dt, -1.25, 1.25); J.tangage = clamp(J.tangage - ry * 1.8 * dt, -0.9, 0.5); }
 }
@@ -658,14 +735,14 @@ function majRobot(dt) {
     if (keys.w) { J.pasPh += dt / 4.8; if (J.pasT <= 0) { J.pasT = 2.4; Son.pas(); J.secousse += 0.35; J.ch = Math.min(100, J.ch + 0.8); } robot.position.addScaledVector(avant(), 7 * (J.jambes / 100 * 0.6 + 0.4) * dt); }
   }
   if (J.esq > 0) { const v = 14 * dt; robot.position.addScaledVector(J.esqDir, v); J.esq -= dt; }
-  const r = Math.hypot(robot.position.x, robot.position.z + 250); if (r > 300) { robot.position.x *= 300 / r; robot.position.z = (robot.position.z + 250) * 300 / r - 250; }
+  const r = Math.hypot(robot.position.x, robot.position.z + 250); if (r > 900) { robot.position.x *= 900 / r; robot.position.z = (robot.position.z + 250) * 900 / r - 250; }
   robot.rotation.y = -J.cap;
-  majLaser(dt);
-  if (J.frappeT > 0) { const avantT = J.frappeT; J.frappeT -= dt; if (avantT > 0.45 && J.frappeT <= 0.45) resoudreFrappe(); }
+  majLaser(dt); majMissiles(dt);
+  if (J.frappeT > 0) { const avantT = J.frappeT; J.frappeT -= dt; if (avantT > 0.3 && J.frappeT <= 0.3) resoudreFrappe(); }
   if (J.cabine <= 0 || J.structure <= 0) fin(false);
 }
 function blesser(f) {
-  let dg = (6 + 2.5 * (nuitN - 1)) * f * (M.phase === 3 ? 1.3 : 1); if (J.garde) dg *= 0.35;
+  let dg = (14 + 4 * (nuitN - 1)) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1); if (J.garde) dg *= 0.35;
   J.structure -= dg; const zone = J.garde ? "bras" : ["cabine", "bras", "jambes", "structure"][Math.floor(Math.random() * 4)];
   if (zone !== "structure") J[zone] = Math.max(0, J[zone] - dg * 1.5);
   J.eq += (0.45 + dg / 40) * (J.ancre ? 0.3 : 1) * (Math.random() < .5 ? -1 : 1);
@@ -767,14 +844,14 @@ function majMonstre(dt) {
   if (M.type === "colosse" && M.etat !== "mort") {
     switch (M.etat) {
       case "rode": vit = dTete > 75 ? 6 : 0; cible = capVers;
-        if (M.t <= 0 && dTete < 120) { M.etat = "menace"; M.t = 2.4 / rapide; Son.cri(); ticket("Il se cabre. Recule."); }
+        if (M.t <= 0 && dTete < 120) { M.etat = "menace"; M.t = 3.2 / rapide; Son.cri(); ticket("Il se cabre. Recule."); }
         break;
       case "menace": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, -0.45, dt * 2);
         if (M.t <= 0) { M.etat = "frappe"; M.t = 0.35; }
         break;
       case "frappe": vit = 0; corps.rotation.x = lerp(corps.rotation.x, 0.25, dt * 12);
         if (M.t <= 0) { const dc = Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z); J.secousse += 3; Son.impact(); seisPic(110); poussiere(M.pos); poussiere(posTete);
-          if (dc < 150) blesser(1.7); else ticket("L'onde de choc s'éteint devant toi.");
+          if (dc < 105) blesser(1.4); else ticket("L'onde de choc s'éteint devant toi.");
           M.etat = "recul"; M.t = 4.5; M.faible = 4.5; ticket("Le cou s'abaisse, à découvert."); }
         break;
       case "recul": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, 0.18, dt * 2);
@@ -783,11 +860,11 @@ function majMonstre(dt) {
     }
   } else switch (M.etat) {
     case "rode": {
-      const tang = capVers + Math.PI / 2; vit = 6;
+      const tang = capVers + Math.PI / 2; vit = dTete < 130 ? 9 : 6;
       cible = dTete > 230 ? capVers : dTete < 130 ? capVers + Math.PI : tang;
       /* coup de queue : le joueur qui le contourne et s'approche par le flanc ou l'arrière se fait balayer */
       { const face = Math.abs(wrapA(capVers - M.cap)); if (face > 2.3 && dist < 72 && M.t > 0.4 && !M.queueT) { M.etat = "queue"; M.t = 0.95; M.queueT = 14; Son.joue("tonnerre1", 0.6, 1.4); ticket("La queue se dresse : recule."); break; } }
-      if (M.t <= 0 && dTete > 110) { M.etat = "menace"; M.t = 2.6 / rapide; M.feinte = nuitN > 1 && Math.random() < 0.3; Son.cri(); ticket("Il se ramasse. Charge imminente."); }
+      if (M.t <= 0 && dTete > 70) { M.etat = "menace"; M.t = 2.6 / rapide; M.feinte = nuitN > 1 && Math.random() < 0.3; Son.cri(); ticket("Il se ramasse. Charge imminente."); }
       break; }
     case "queue": vit = 0; cible = M.cap;
       queue.forEach((g, i) => g.rotation.y = Math.sin((0.95 - M.t) * 9) * 0.5 * (i + 1) / 3);
@@ -799,13 +876,13 @@ function majMonstre(dt) {
       if (M.feinte && M.t < 0.9 / rapide) { M.feinte = false; M.etat = "rode"; M.t = 0.5; ticket("Feinte."); break; }
       if (M.t <= 0) { M.etat = "charge"; M.t = clamp((dist + 18) / Math.min(22, 18 * rapide), 2, 14); M.chargeDir.copy(versJ); M.toucheFait = false; }
       break;
-    case "charge": vit = Math.min(22, 18 * rapide); cible = Math.atan2(M.chargeDir.x, -M.chargeDir.z);
+    case "charge": vit = Math.min(22, 18 * rapide); if (nuitN > 1 && !M.toucheFait) { M.chargeDir.lerp(versJ, 1 - Math.exp(-0.12 * (nuitN - 1) * dt)).normalize(); } cible = Math.atan2(M.chargeDir.x, -M.chargeDir.z);
       if (!M.toucheFait && dTete < 22) {
         const lat = Math.abs(new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z).cross(M.chargeDir).y);
         M.toucheFait = true; if (lat < (M.type === "colonie" ? 17 : 26)) { blesser(M.type === "colonie" ? 0.45 : 1); M.etat = "recul"; M.t = 2.2; M.faible = 1.4; M.vit = 0; } else ticket("La charge te frôle.");
       }
       { const le = (robot.position.x - M.pos.x) * M.chargeDir.x + (robot.position.z - M.pos.z) * M.chargeDir.z;
-        if (M.t <= 0 || (M.toucheFait && le < -14)) { M.etat = "recul"; M.t = 4.2; M.faible = 4.2; ticket("Il s'arrête, essoufflé, le cou à découvert."); } }
+        if (M.t <= 0 || (M.toucheFait && le < -4)) { M.etat = "recul"; M.t = 6; M.faible = 6; ticket("Il s'arrête, essoufflé, le cou à découvert."); } }
       break;
     case "recul": vit = dTete > 30 ? 6 : 0; cible = capVers;
       if (M.t <= 0) { M.etat = "rode"; M.t = 2.5 + Math.random() * 2.5; }
@@ -819,7 +896,7 @@ function majMonstre(dt) {
   M.vit = lerp(M.vit, vit, 1 - Math.exp(-0.6 * dt));
   M.pos.x += Math.sin(M.cap) * M.vit * dt; M.pos.z += -Math.cos(M.cap) * M.vit * dt;
   if (dTete < 12 && (M.etat !== "charge" || M.toucheFait)) { M.pos.x -= versJ.x * (12 - dTete); M.pos.z -= versJ.z * (12 - dTete); }
-  const lim = 300 - 40 * monstre.scale.x, rr = Math.hypot(M.pos.x, M.pos.z + 250); if (rr > lim) { M.pos.x *= lim / rr; M.pos.z = (M.pos.z + 250) * lim / rr - 250; }
+  const lim = 900 - 40 * monstre.scale.x, rr = Math.hypot(M.pos.x, M.pos.z + 250); if (rr > lim) { M.pos.x *= lim / rr; M.pos.z = (M.pos.z + 250) * lim / rr - 250; }
   /* pose et démarche */
   monstre.position.copy(M.pos); monstre.rotation.y = -M.cap + Math.PI;
   M.gait += dt * (0.12 + M.vit / 45);
@@ -918,7 +995,7 @@ function dessineTdb() {
 }
 const hud = $("hud");
 function majHud() { if (!hud || !M) return; const d = Math.round(Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z)), pret = J.laserT <= 0 && J.laserC <= 0;
-  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${d} m</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${Math.round(J.ch)}°</span><span class="${pret ? "" : "e"}">▸ laser</span><span class="${J.eau ? "" : "r"}">${J.eau} eau</span>${M.faible > 0 ? '<span class="r">cou</span>' : ""}`; }
+  hud.innerHTML = `<span class="${d < 62 ? "r" : ""}">${d} m</span><span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${Math.round(J.ch)}°</span><span class="${pret ? "" : "e"}">▸ laser</span><span class="${J.eau ? "" : "r"}">${J.eau} eau</span><span class="${J.mis ? "" : "e"}">${J.mis ? J.mis + " mis" : Math.ceil(J.misT) + " s"}</span>${M.faible > 0 ? '<span class="r">cou</span>' : ""}`; }
 
 /* ================= météo réelle (hors page hébergée) ================= */
 let meteoTxt = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop().replace(/_/g, " ");
@@ -938,21 +1015,26 @@ function tenir(bt, fait) {
   tenirClavier = [() => { if (!raf || barre.style.width === "0px" || barre.style.width === "0") { Son.init(); t0 = performance.now(); pas(); } }, () => { cancelAnimationFrame(raf); raf = 0; barre.style.width = "0"; }];
 }
 function demarrer() { Son.ton(60, 2, "sawtooth", 0.3, 60); nouveau(); mode = "combat"; ecran.hidden = true; if (!tactile) canvas.requestPointerLock?.(); }
+const ENNEMIS = [["lutteur", "Lutteur"], ["colosse", "Colosse"], ["volant", "Volant"], ["amphibie", "Amphibie"], ["colonie", "Colonie"]];
+let choix = "partie";
 function allumage() {
-  mode = "allumage"; ecran.hidden = false;
-  carte.innerHTML = `<h1>Cabine</h1><p>Un lutteur de 70 m sur le terrain vague. Toi, dans la tête du robot, à 55 m du sol.</p>
-  <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>${tactile ? "flèches" : "Q D S"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E · clic droit"}</div></div>
-  <p>Esquive la charge. Frappe le cou quand il brille. Le laser porte loin et chauffe.</p>
+  mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
+  const carteE = (id, nom, img) => `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? `<img src="img/${img}.jpg" alt="">` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`;
+  carte.innerHTML = `<h1>Cabine</h1><div class="choix">${carteE("partie", "Partie", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "C"}</div></div>
   <button class="tenir" id="go"><i></i>Maintenir pour allumer</button>`;
-  tenir($("go"), demarrer);
+  carte.querySelectorAll("[data-choix]").forEach(bt => bt.onclick = () => { choix = bt.dataset.choix; carte.querySelectorAll("[data-choix]").forEach(x => x.classList.toggle("fait", x === bt)); Son.init(); Son.relais(); });
+  tenir($("go"), () => { nuitN = choix === "partie" ? 1 : ENNEMIS.findIndex(e => e[0] === choix) + 1; ecran.classList.remove("titre"); demarrer(); });
 }
 function fin(gagne) {
   if (mode !== "combat") return; mode = "fin"; document.exitPointerLock?.(); ecran.hidden = false;
   const sec = Math.round((performance.now() - J.debut) / 1000), mm = n => Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " s";
   let rec = null; try { rec = +localStorage.getItem("cabine-record") || null; if (gagne && (!rec || sec < rec)) { localStorage.setItem("cabine-record", sec); rec = sec; } } catch (e) {}
-  carte.innerHTML = (gagne ? `<h1>Lutteur abattu</h1><p>${mm(sec)}. Structure ${Math.round(J.structure)} %.</p>` : `<h1>Robot à terre</h1><p>Le lutteur reste debout. ${mm(sec)}.</p>`)
-    + (rec ? `<p>Record : ${mm(rec)}.</p>` : "") + `<button class="tenir" id="re"><i></i>${gagne ? "Maintenir : nuit " + (nuitN + 1) : "Maintenir pour rallumer"}</button>`;
-  if (gagne) nuitN++; else nuitN = 1;
+  const nomE = (ENNEMIS.find(e => e[0] === M.type) || [0, "Monstre"])[1];
+  carte.innerHTML = (gagne ? `<h1>${nomE} abattu</h1><p>${mm(sec)}. Structure ${Math.round(J.structure)} %.</p>` : `<h1>Robot à terre</h1><p>${nomE} reste debout. ${mm(sec)}.</p>`)
+    + (rec ? `<p>Record : ${mm(rec)}.</p>` : "") + `<button class="tenir" id="re"><i></i>${choix === "partie" ? (gagne ? "Maintenir : nuit " + (nuitN + 1) : "Maintenir pour rallumer") : "Maintenir : revanche"}</button><div class="row"><button id="menu">Menu</button></div>`;
+  if (choix === "partie") { if (gagne) nuitN++; else nuitN = 1; }
+  $("menu").onclick = () => allumage();
   tenir($("re"), () => { corps.rotation.z = 0; corps.position.y = 0; demarrer(); });
 }
 
@@ -984,7 +1066,7 @@ function boucle(t) {
     tete.position.y = lerp(tete.position.y, J.chute ? 14 : 55 + Math.abs(Math.sin(J.pasPh * Math.PI)) * 0.6, 1 - Math.pow(0.05, dt));
     /* bras et manettes */
     bras.forEach(b => { const u = b.userData, actif = J.frappeT > 0 && Math.sign(J.frappeCote) === u.sx;
-      const ext = actif ? Math.sin(clamp((0.9 - J.frappeT) / 0.9, 0, 1) * Math.PI) : 0; u.ext = lerp(u.ext, ext, 1 - Math.exp(-40 * dtr)); u.garde = lerp(u.garde, J.garde ? 1 : 0, 1 - Math.exp(-10 * dtr));
+      const ext = actif ? Math.sin(clamp((0.55 - J.frappeT) / 0.55, 0, 1) * Math.PI) : 0; u.ext = lerp(u.ext, ext, 1 - Math.exp(-60 * dtr)); u.garde = lerp(u.garde, J.garde ? 1 : 0, 1 - Math.exp(-10 * dtr));
       b.position.set(u.sx * lerp(7, 3.5, u.garde), lerp(-12, -3, Math.max(u.garde, u.ext)) + u.ext * 3, -2 - u.ext * 26); b.rotation.x = u.garde * 0.5 - u.ext * 0.08;
       b.rotation.y = -u.sx * (u.garde * 0.6 + u.ext * 0.12) + J.lacet * u.ext * 0.8; });
     mancheG.rotation.x = keys.w ? -0.35 : keys.s ? 0.3 : 0; mancheG.rotation.z = keys.q ? 0.3 : keys.d ? -0.3 : 0;
@@ -1000,9 +1082,9 @@ function boucle(t) {
     queue.forEach((g, i) => { g.rotation.y = Math.sin(t / 700 + i * 0.6) * 0.18; g.rotation.x = -0.12; });
     for (let i = nuages.length - 1; i >= 0; i--) { const sp = nuages[i]; sp.userData.v += dt; sp.scale.setScalar(8 + sp.userData.v * 22); sp.position.y += dt * 4; sp.material.opacity = Math.max(0, 1 - sp.userData.v / 2.2); if (sp.userData.v > 2.2) { scene.remove(sp); sp.material.dispose(); nuages.splice(i, 1); } }
     ciel.uniforms.t.value = t / 1000;
-    etalon.uniforms.t.value = (t || 0) / 1000 % 100; tete.updateWorldMatrix(true, false); racineCab.matrix.copy(tete.matrixWorld); racineCab.matrixWorldNeedsUpdate = true; composer.render();
+    etalon.uniforms.t.value = (t || 0) / 1000 % 100; tete.updateWorldMatrix(true, false); racineCab.matrix.copy(tete.matrixWorld); racineCab.matrixWorldNeedsUpdate = true; { const tp = new THREE.Vector3().setFromMatrixPosition(tete.matrixWorld); soleilCab.target.position.copy(tp); soleilCab.position.copy(tp).addScaledVector(dirSoleil, 20); soleilCab.target.updateMatrixWorld(); } composer.render();
   } catch (err) { console.error(err); }
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
-window.__cabine = { Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
+window.__cabine = { allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); separer(); } } } };
