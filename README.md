@@ -5,7 +5,8 @@ A KorhoBot game. Un jeu KorhoBot.
 Kabine also goes by KorhoBot and BotRhogo: the title shifts from one name to another.
 
 - Play / Jouer : https://mauktenieb.github.io/kabine/
-- In Insert Koin, on the arcade cabinet of SkopoRhogo, one Koin per credit: https://mauktenieb.github.io/insertkoin/kabine/ · https://mauktenieb.github.io/insertkoin/korhobot/ · https://mauktenieb.github.io/insertkoin/botrhogo/
+- Same game, three addresses: https://mauktenieb.github.io/insertkoin/kabine/ · https://mauktenieb.github.io/insertkoin/korhobot/ · https://mauktenieb.github.io/insertkoin/botrhogo/
+- In Insert Koin, the arcade cabinet of the SkopoRhogo room runs it for one Koin per credit.
 
 ## English
 
@@ -29,7 +30,7 @@ Each victory upgrades the robot (fist, armour, cooling, missiles, laser). The Ha
 | Valves (steam, glass wash) | R | Y |
 | Guard (after 3 victories) | G | left stick click |
 
-On a phone, the on-screen buttons do the same. English by default; the FR / EN switch sits in the menu and in the Insert Koin mini-bar. Each victory pays one Koin to the Insert Koin counter.
+On a phone, the on-screen buttons do the same. English by default; FR · EN sits in the Insert Koin mini-bar. A click on a card starts the fight. Each victory pays one Koin to the Insert Koin counter.
 
 ## Français
 
