@@ -543,7 +543,7 @@ function ticket(t) { const d = new Date(); tickets.unshift(String(d.getHours()).
 /* ================= collisions cabine / monstre =================
    méthode du skill physics-tuning : sphères de collision, séparation à chaque pas, test sans affichage qui échoue en cas de traversée.
    La tête du robot (cabine) et son torse sont deux sphères ; le monstre en a une par partie qui peut atteindre la vitre. */
-const CAB = [{ dy: 0, r: 5.5 }, { dy: -18, r: 10 }];
+const CAB = [{ dy: 0, r: 6.3 }, { dy: -18, r: 10 }];
 const pW = new THREE.Vector3(), cW = new THREE.Vector3();
 /* la tête mesure 27 m : sphères de la nuque au bout du museau, mâchoire et cornes comprises (coordonnées locales de tetM) */
 const TETE_SPH = [[0, 1, 0, 8.6], [0, 0, 7, 7.2], [0, -1, 13, 5.6], [0, -2.2, 17.5, 3.6], [0, -5, 8, 4.2], [0, -5, 14, 3.4], [-4, 9, -1, 3.2], [4, 9, -1, 3.2]];
