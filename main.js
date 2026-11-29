@@ -1322,6 +1322,8 @@ function fin(gagne) {
   const partie = { d: new Date().toISOString().slice(0, 16).replace("T", " "), mode: choix, ennemi: nomE, nuit: nuitN, gagne, sec, structure: Math.round(J.structure), score };
   prog.parties.unshift(partie); prog.parties.length = Math.min(prog.parties.length, 50);
   if (gagne) prog.victoires++;
+  /* écosystème Insert Koin (même origine mauktenieb.github.io) : chaque victoire, quel que soit le jeu, rapporte une Koin, plafond 99 */
+  if (gagne) try { const k = localStorage.getItem("ik.koins"); localStorage.setItem("ik.koins", String(Math.min(99, (k === null ? 3 : +k || 0) + 1))); } catch {}
   const rang = prog.palmares.filter(x => x.score > score).length, entre = rang < 10;
   sauver();
   const offres = Object.keys(AMEL).filter(k => prog.amel[k] < 3).sort(() => Math.random() - 0.5).slice(0, 3);
