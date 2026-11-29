@@ -805,12 +805,18 @@ const chaud = v => v * (1 - 0.15 * prog.amel.refroid), bouclier = () => prog.vic
 const PV = { lutteur: 1, colosse: 0.9, volant: 2.5, amphibie: 1.4, colonie: 3 };
 /* hydre : cous supplémentaires en tube, tête clonée, nombre tiré entre 2 et 6 */
 const tetesHydre = [];
-function prepareHydre() { if (tetesHydre.length) return; const tete0 = tetM.children.find(c => c.isMesh);
-  for (let i = 0; i < 5; i++) { const g = new THREE.Group(), cote = i % 2 ? 1 : -1, rang = (i + 1) >> 1;
-    const courbe = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(cote * 4, 14, 8), new THREE.Vector3(cote * 7, 25, 14), new THREE.Vector3(cote * 8, 30, 23)]);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(courbe, 28, 4.2, 14), matPeau); tube.castShadow = true; g.add(tube);
-    const h = tete0.clone(); h.scale.multiplyScalar(0.55); h.position.set(cote * 8, 30, 26); g.add(h);
-    g.position.set(cote * (3 + rang * 2.5), 44, 22 - rang * 4); g.rotation.z = -cote * 0.12 * rang; corps.add(g); tetesHydre.push(g); } }
+function prepareHydre() { if (tetesHydre.length) return;
+  /* d'après la planche : cous longs, fins, en S, effilés vers la tête ; chaque tête reprend crâne, mâchoire et yeux de la tête principale */
+  const morceaux = tetM.children.filter(c => c.isMesh && c !== pointFaible);
+  for (let i = 0; i < 5; i++) { const g = new THREE.Group(), cote = i % 2 ? 1 : -1, rang = (i + 1) >> 1, L = 1 + rang * 0.18;
+    const courbe = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(cote * 5, 16 * L, 4), new THREE.Vector3(cote * 9, 34 * L, 2), new THREE.Vector3(cote * 13, 48 * L, 12), new THREE.Vector3(cote * 14, 52 * L, 24)]);
+    const TU = 48, RA = 14, geo = new THREE.TubeGeometry(courbe, TU, 1, RA), pa = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let a = 0; a <= TU; a++) { const u = a / TU, r = THREE.MathUtils.lerp(5.2, 2.1, Math.pow(u, 0.8)) * (1 + 0.06 * Math.sin(u * 40)); courbe.getPointAt(u, c);
+      for (let b = 0; b <= RA; b++) { const k = a * (RA + 1) + b; v.fromBufferAttribute(pa, k).sub(c).multiplyScalar(r).add(c); pa.setXYZ(k, v.x, v.y, v.z); } }
+    geo.computeVertexNormals(); const tube = new THREE.Mesh(geo, matPeau); tube.castShadow = true; g.add(tube);
+    const fin = courbe.getPointAt(1), dir = courbe.getTangentAt(1), h = new THREE.Group(); morceaux.forEach(m => h.add(m.clone()));
+    h.scale.setScalar(0.42); h.position.copy(fin).addScaledVector(dir, 2); h.lookAt(h.position.clone().add(dir)); g.add(h);
+    g.position.set(cote * (4 + rang * 2.2), 40, 16 - rang * 5); g.rotation.z = -cote * 0.1 * rang; corps.add(g); tetesHydre.push(g); } }
 const LUEURS = {};
 function appliqueForme(f, type) {
   matPeau.emissive.setHex(0); matPeau.emissiveMap = null; matPeau.emissiveIntensity = 1;
