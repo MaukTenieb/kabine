@@ -90,7 +90,7 @@ renderer.setPixelRatio(Math.min(matchMedia("(pointer:coarse)").matches ? 1.5 : 2
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
+renderer.toneMappingExposure = 1.3;
 const scene = new THREE.Scene();
 /* la cabine vit dans sa propre scène, dessinée après le monde, profondeur effacée : rien du dehors ne peut entrer dedans (skill fps-shooter, « view model ») */
 const sceneCab = new THREE.Scene(); const racineCab = new THREE.Group(); racineCab.matrixAutoUpdate = false; sceneCab.add(racineCab);
@@ -127,7 +127,7 @@ const nuit = heure < 6.5 || heure >= 20.5, crepu = !nuit && (heure < 8.5 || heur
 const cielHaut = new THREE.Color(nuit ? 0x0b1220 : crepu ? 0x3f4a63 : 0x7f95a6);
 const cielBas = new THREE.Color(nuit ? 0x26303d : crepu ? 0x8f7a6a : 0x7d7f80);
 scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0016);
-scene.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5)); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x202018, nuit ? 0.3 : 0.5));
+scene.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85)); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85));
 const soleil = new THREE.DirectionalLight(crepu ? 0xffb27a : 0xffe2c4, nuit ? 0.25 : crepu ? 1.4 : 1.5);
 soleil.position.set(260, crepu ? 160 : 420, 120); soleil.target.position.set(0, 0, -250); scene.add(soleil, soleil.target);
 const soleilCab = soleil.clone(); soleilCab.target = new THREE.Object3D(); sceneCab.add(soleilCab, soleilCab.target); soleilCab.castShadow = !tactile;
@@ -838,7 +838,7 @@ function nouveau() {
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
   appliqueForme(forme, type);
   M = { forme, type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -400), cap: 0, hp: (4800 + (nuitN - 1) * 1400) * PV[type], hpMax: (4800 + (nuitN - 1) * 1400) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
-  essaim.forEach(e => e.g.visible = false); pouvoirs(forme); { const o = OFFSPRING[Math.floor(Math.random() * OFFSPRING.length)]; M.nom = o[0]; M.filiation = o[1]; }
+  essaim.forEach(e => e.g.visible = false); pouvoirs(forme); { const o = LORE[forme] || LORE[type]; M.nom = o[0]; M.filiation = o[1]; }
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
   carcasses.splice(0).forEach(c => { scene.remove(c); c.geometry.dispose(); c.material.dispose(); });
@@ -846,10 +846,17 @@ function nouveau() {
   ruines.forEach(u => { u.tombe = false; u.k = 1; u.g.scale.y = 1; u.g.rotation.z = 0; });
   fissures = []; dessinFissures(); seis = []; tickets = []; J.debut = performance.now();
   ticket(nuitN === 1 ? "QG : lutteur quadrupède signalé au nord, dans la cité." : type === "colosse" ? "QG : nuit " + nuitN + ". Un colosse, deux fois plus haut. Recule quand il se cabre." : type === "volant" ? "QG : nuit " + nuitN + ". Un volant. Il pique sur la vitre : pas de côté." : type === "colonie" ? "QG : nuit " + nuitN + ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières." : type === "amphibie" ? "QG : nuit " + nuitN + ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté." : "QG : nuit " + nuitN + ". Un lutteur plus lourd, plus rapide.");
-  ticket("QG : " + M.nom + " — " + M.filiation + ".");
+  ticket("QG : " + M.nom + " — " + M.filiation + "."); annonceNom(M.nom, M.filiation);
 }
 
 /* ================= messages ================= */
+/* date du calendrier républicain, règle commune d'Insert Koin (kave/kos.js) */
+function dateRep(d) { const MO = ["vendémiaire", "brumaire", "frimaire", "nivôse", "pluviôse", "ventôse", "germinal", "floréal", "prairial", "messidor", "thermidor", "fructidor", "sansculottides"], DJ = ["Primidi", "Duodi", "Tridi", "Quartidi", "Quintidi", "Sextidi", "Septidi", "Octidi", "Nonidi", "Décadi"];
+  const sext = y => y < 20 ? (y === 3 || y === 7 || y === 11 || y === 15) : (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0) && y % 4000 !== 0);
+  let n = Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1792, 8, 22)) / 864e5), y = 1; for (;;) { const l = sext(y) ? 366 : 365; if (n < l) break; n -= l; y++; }
+  const j = n % 30 + 1; return DJ[(j - 1) % 10] + " " + j + " " + MO[Math.floor(n / 30)] + " " + y; }
+function annonceNom(n, f) { let e = document.getElementById("nomM"); if (!e) { e = document.createElement("div"); e.id = "nomM"; e.setAttribute("aria-live", "polite"); document.body.appendChild(e); }
+  if (e.dataset.n === n && performance.now() - (+e.dataset.t || 0) < 4000) return; e.dataset.n = n; e.dataset.t = performance.now(); e.innerHTML = `<b></b><i></i>`; e.firstChild.textContent = n; e.lastChild.textContent = f; e.classList.remove("vu"); void e.offsetWidth; e.classList.add("vu"); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("vu"), 4200); }
 function ticket(t) { if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
 
 /* ================= collisions cabine / monstre =================
@@ -1384,7 +1391,7 @@ function dessineTdb() {
   /* 7. heure, date, ciel réel du joueur, durée du combat */
   { const now = new Date(), x = 2670, jours = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], mois = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     police(92, true); tg.fillStyle = AV.b; tg.fillText(String(now.getHours()).padStart(2, "0") + ((now.getSeconds() % 2) ? ":" : " ") + String(now.getMinutes()).padStart(2, "0"), x, 112);
-    police(32); tg.fillStyle = AV.c; tg.fillText(jours[now.getDay()] + " " + now.getDate() + " " + mois[now.getMonth()] + " " + now.getFullYear(), x, 168);
+    police(32); tg.fillStyle = AV.c; tg.fillText(dateRep(now), x, 168);
     tg.fillStyle = AV.b; police(28); const mt = meteoTxt, mw = tg.measureText(mt).width; tg.save(); tg.beginPath(); tg.rect(x, 190, 380, 50); tg.clip();
     if (mw <= 380) tg.fillText(mt, x, 224); else { const L = mw + 60, o = (performance.now() / 1000 * 60) % L; tg.fillText(mt, x - o, 224); tg.fillText(mt, x - o + L, 224); } tg.restore();
     const s = Math.floor((performance.now() - J.debut) / 1000); police(34, true); tg.fillStyle = AV.a; tg.fillText(String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"), x, 288); }
@@ -1414,6 +1421,10 @@ function tenir(bt, fait) {
   tenirClavier = [() => { if (!raf || barre.style.width === "0px" || barre.style.width === "0") { Son.init(); t0 = performance.now(); pas(); } }, () => { cancelAnimationFrame(raf); raf = 0; barre.style.width = "0"; }];
 }
 function demarrer() { Son.ton(60, 2, "sawtooth", 0.3, 60); nouveau(); mode = "combat"; ecran.hidden = true; if (!tactile) canvas.requestPointerLock?.(); }
+/* 29 nov. 2026 (Mauk Tenieb) : le catalogue affiche les noms du Lore (Offspring, « Deus Ex Maukie-na »), valables pour toutes les langues — un nom fixe par forme */
+const LORE = { lutteur: ["Masked Charioteer", "Masko-gonian Bull × The Chariot"], colosse: ["Generative Titan", "Masko-gonian Bull × Chesed"], volant: ["Neon Slicer", "Interzone × Mobil"], amphibie: ["Rooted Tanker", "Masko-gonian Bull × Chevron"], colonie: ["Venom Ledger", "Poisoned Bedtime Story × Texaco"],
+  hydre: ["Dual Seep", "BarbaCarcosa × BP"], drake: ["Flare Jackal", "BakuPotamia × Shell"], orang: ["Chaotic Orator", "Interzone × Hod"], griffon: ["Spectral Sovereign", "BarbaCarcosa × Malkuth"], wyverne: ["Crude Stinger", "BakuPotamia × Gulf"], wyrm: ["Labyrinthine Preacher", "Poisoned Bedtime Story × The Pope"],
+  squelette: ["Shadowed Sage", "Poisoned Bedtime Story × Chokhmah"], brasier: ["Cycle Burner", "BakuPotamia × The Wheel of Fortune"], pustule: ["Shadow Refinery", "BarbaCarcosa × Exxon"], regenere: ["Neon Ruin", "Interzone × The Tower"], salamandre: ["Shadow Tyrant", "BarbaCarcosa × The Emperor"], givre: ["Iron Restraint", "BakuPotamia × Gevurah"] };
 const ENNEMIS = [["lutteur", "Lutteur"], ["colosse", "Colosse"], ["volant", "Volant"], ["amphibie", "Amphibie"], ["colonie", "Colonie"]];
 const FORMES = [["hydre", "Hydre", "lutteur"], ["drake", "Drake", "lutteur"], ["orang", "Orang-outan", "colosse"], ["griffon", "Griffon", "volant"], ["wyverne", "Wyverne", "volant"], ["wyrm", "Wyrm", "amphibie"], ["squelette", "Squelette", "lutteur"], ["brasier", "Brasier", "lutteur"], ["pustule", "Pustuleux", "lutteur"], ["regenere", "Régénérant", "lutteur"], ["salamandre", "Salamandre", "amphibie"], ["givre", "Givre", "colosse"]];
 const NOMS = Object.fromEntries([...ENNEMIS, ...FORMES].map(e => [e[0], e[1]]));
@@ -1421,10 +1432,10 @@ let choixForme = null;
 let choix = "partie";
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
-  const carteE = (id, nom, img) => `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`;
-  tenirClavier = null; carte.innerHTML = `<div class="tete"><h1>${NOM}</h1></div><p class="signe">un jeu KorhoBot · © Korhogo™ &amp; KorhoBot™</p><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round"><path d="M4 18h16M6 18V9l6-4 6 4v9M10 18v-5h4v5"/></svg>`}<span>${nom}</span></button>`);
+  tenirClavier = null; carte.innerHTML = `<div class="tete"><h1>${NOM}</h1></div><div class="choix">${carteE("partie", "Partie", null)}${carteE("aleatoire", "Aléatoire", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
   <div class="touches"><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>${tactile ? "glisser" : "souris"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg>${tactile ? "flèche" : "Z ou W"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/></svg>${tactile ? "poing" : "clic"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e9a066" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/></svg>${tactile ? "laser" : "E"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#c98a6a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/></svg>${tactile ? "missiles" : "espace"}</div><div><svg viewBox="0 0 24 24" fill="none" stroke="#e3dccb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3"/></svg>${tactile ? "saut" : "V"}</div></div>
-  ${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}`;
+  ${prog.palmares.length ? `<details class="palm"><summary>Palmarès · ${prog.victoires} victoire${prog.victoires > 1 ? "s" : ""}</summary><ol>${prog.palmares.map(x => `<li><b>${x.ini}</b> ${x.score} · ${x.ennemi}, nuit ${x.nuit} · ${x.d.slice(0, 10)}</li>`).join("")}</ol></details>` : ""}<p class="signe">un jeu KorhoBot · © Korhogo™ &amp; KorhoBot™</p>`;
   /* 29 nov. 2026 (Mauk Tenieb) : zéro bouton d'allumage — un clic sur une carte lance la partie */
   requestAnimationFrame(() => teleprompteur(ecran));
   carte.querySelectorAll("[data-choix]").forEach(bt => bt.onclick = () => { choix = bt.dataset.choix; carte.querySelectorAll("[data-choix]").forEach(x => x.classList.toggle("fait", x === bt)); Son.init(); Son.relais(); const f = FORMES.find(e => e[0] === choix); choixForme = f ? f[0] : null; nuitN = choix === "partie" ? 1 : choix === "aleatoire" ? 1 + Math.floor(Math.random() * 5) : ENNEMIS.findIndex(e => e[0] === (f ? f[2] : choix)) + 1; ecran.classList.remove("titre"); demarrer(); });
