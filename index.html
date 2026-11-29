@@ -97,12 +97,12 @@ precision highp float;
 #else
 precision mediump float;
 #endif
-varying vec2 v;uniform sampler2D B,S,A,M;uniform float t,g,ra,ia,z;
+varying vec2 v;uniform sampler2D B,S,A,M;uniform float t,g,ra,ia,z;uniform vec2 px;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.1;a*=.5;}return s;}
 void main(){vec2 u=v;float k=ra/ia;if(k>1.)u.y=(u.y-.5)/k+.5;else u.x=(u.x-.5)*k+.5;
- vec2 c=vec2(.47,.13);u=c+(u-c)/z;
+ vec2 c=vec2(.47,.13);u=c+(u-c)/z;vec2 u0=u;for(int i=0;i<4;i++){float d=texture2D(M,u).b;u=u0+px*(d-.42);}
  float row=floor(v.y*48.);if(g>0.){u.x+=(h(vec2(row,floor(t*30.)))-.5)*.05*step(.55,h(vec2(row*3.,floor(t*24.))));}
  vec3 col=texture2D(B,u).rgb;
  if(g>.5&&g<1.5){col=texture2D(S,u).rgb;col.r=texture2D(S,u+vec2(.004,0)).r;}
@@ -111,18 +111,18 @@ void main(){vec2 u=v;float k=ra/ia;if(k>1.)u.y=(u.y-.5)/k+.5;else u.x=(u.x-.5)*k
  float pompe=1.-.35*exp(-mod(t,1.6)*5.),fl=.75+.25*n(vec2(u.x*90.,t*3.));
  col+=vec3(1.,.62,.25)*(m.r*.5*fl+gl0*.05)*pompe-vec3(1.,.62,.25)*m.r*.25;
  float f=fb(u*vec2(1.3,1.8)+vec2(t*.03,-t*.012)+.6*fb(u*2.6-vec2(t*.02,0.)));
- col=mix(col,col*.55+vec3(.2,.17,.15),smoothstep(.35,.85,f)*m.g*.6);
+ col=mix(col,col*.55+vec3(.2,.17,.15),smoothstep(.35,.85,f)*m.g*.6);col=mix(col,vec3(.36,.33,.33),(1.-m.b)*.12*(.7+.3*f));
  col*=1.-.35*pow(length(v-.5)*1.25,2.);col+=(h(floor(v*vec2(ra,1.)*540.)+fract(t*7.)*91.)-.5)*.045;
  gl_FragColor=vec4(col,1.);}`));
   gl.linkProgram(pr); gl.useProgram(pr); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const U = n => gl.getUniformLocation(pr, n), noms = ["robot.webp", "spectre.webp", "argentique.webp", "masque.png"], im = []; let prets = 0, ia = 1.79;
   noms.forEach((f, i) => { const x = new Image(); x.onload = () => { gl.activeTexture(gl.TEXTURE0 + i); const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, x);
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(w => gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.uniform1i(U("BSAM"[i]), i); if (!i) ia = x.width / x.height; if (++prets === 4) go(); }; x.src = "img/charge/" + f; });
-  const ch = document.getElementById("charge"); let t0 = 0, gT = 1.5, gD = 0, gV = 0;
+  const ch = document.getElementById("charge"); let cx = 0, cy = 0, px = 0, py = 0; addEventListener("pointermove", e => { cx = e.clientX / innerWidth * 2 - 1; cy = e.clientY / innerHeight * 2 - 1; }); addEventListener("deviceorientation", e => { if (e.gamma != null) { cx = Math.max(-1, Math.min(1, e.gamma / 30)); cy = Math.max(-1, Math.min(1, (e.beta - 45) / 30)); } }); let t0 = 0, gT = 1.5, gD = 0, gV = 0;
   function go() { t0 = performance.now(); cv.classList.add("vif"); setTimeout(() => { const i = document.querySelector("#charge img"); if (i) i.style.visibility = "hidden"; }, 450); requestAnimationFrame(f); }
   function f(now) { if (!ch || ch.hidden) return; const t = (now - t0) / 1000, r = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth * r | 0, hh = cv.clientHeight * r | 0; if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; } gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     if (!calme) { gT -= 1 / 60; if (gT <= 0) { gD = 0.09 + Math.random() * 0.14; gV = Math.random() < 0.6 ? 1 : Math.random() < 0.5 ? 2 : 0.25; gT = 1.8 + Math.random() * 2.4; } if (gD > 0) gD -= 1 / 60; }
-    gl.uniform1f(U("t"), calme ? t * 0.3 : t); gl.uniform1f(U("g"), gD > 0 ? gV : 0); gl.uniform1f(U("ra"), w / Math.max(1, hh)); gl.uniform1f(U("ia"), ia); gl.uniform1f(U("z"), calme ? 1 : 1 + 0.07 * (1 - Math.exp(-t / 9)));
+    gl.uniform1f(U("t"), calme ? t * 0.3 : t); gl.uniform1f(U("g"), gD > 0 ? gV : 0); gl.uniform1f(U("ra"), w / Math.max(1, hh)); gl.uniform1f(U("ia"), ia); gl.uniform1f(U("z"), calme ? 1.04 : 1.05 + 0.07 * (1 - Math.exp(-t / 9))); px += (cx - px) * 0.06; py += (cy - py) * 0.06; const a = calme ? 0 : 1; gl.uniform2f(U("px"), (0.012 * Math.sin(t * 0.37) + 0.02 * px) * a, (0.006 * Math.cos(t * 0.29) + 0.012 * py) * a);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); requestAnimationFrame(f); } })();
 </script>
 <div class="ecran" id="ecran"><div class="carte" id="carte"></div></div>
