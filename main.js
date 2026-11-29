@@ -19,7 +19,7 @@ const EN = {
   "+25 % de dégâts par niveau": "+25 % damage per level", "−12 % de chocs par niveau": "−12 % impact per level", "−15 % de chaleur par niveau": "−15 % heat per level",
   "+2 tubes, −2 s de rechargement": "+2 tubes, −2 s reload", "−0,8 s de rechargement, +60 m de portée": "−0.8 s reload, +60 m range",
   "QG : hydre à ": "HQ: hydra with ", " têtes.": " heads.", "QG : un squelette. Les flammes des orbites signalent la tête.": "HQ: a skeleton. The flames in its sockets mark the head.",
-  "QG : lutteur quadrupède signalé au nord, dans la cité.": "HQ: quadruped wrestler reported north, inside the city.", "QG : nuit ": "HQ: night ",
+  "QG : lutteur quadrupède signalé au nord, dans la cité.": "HQ: quadruped wrestler reported north, inside the city.", "QG : nuit ": "HQ: night ", "QG : ": "HQ: ",
   ". Un colosse, deux fois plus haut. Recule quand il se cabre.": ". A colossus, twice as tall. Back off when it rears.",
   ". Un volant. Il pique sur la vitre : pas de côté.": ". A flyer. It dives at the glass: sidestep.",
   ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières.": ". A colony: four workers and their queen. Down the queen: stunned, she freezes her workers.",
@@ -61,7 +61,7 @@ const lireLang = () => { try { return localStorage.getItem("ik.lang") === "fr" ?
 let LANG = lireLang();
 /* trois noms, comme l'enseigne d'Insert Koin : Kabine prédomine, KorhoBot et BotRhogo viennent le brouiller */
 const NOM = (() => { const k = new URLSearchParams(location.search).get("kn"); if (["Kabine", "KorhoBot", "BotRhogo"].includes(k)) return k; const r = Math.random(); return r < 0.6 ? "Kabine" : r < 0.8 ? "KorhoBot" : "BotRhogo"; })(); document.title = NOM;
-const reEN = new RegExp("(?<![A-Za-zÀ-ÿ])(" + Object.keys(EN).sort((a, b) => b.length - a.length).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?![A-Za-zÀ-ÿ])", "g");
+const reEN = new RegExp(Object.keys(EN).sort((a, b) => b.length - a.length).map(k => (/^[A-Za-zÀ-ÿ]/.test(k) ? "(?<![A-Za-zÀ-ÿ])" : "") + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + (/[A-Za-zÀ-ÿ]$/.test(k) ? "(?![A-Za-zÀ-ÿ])" : "")).join("|"), "g");
 const memoL = new Map();
 function L(s) { if (LANG === "fr" || typeof s !== "string" || !/[A-Za-zÀ-ÿ]{2}/.test(s)) return s; let r = memoL.get(s); if (r === undefined) { r = s.replace(reEN, m => EN[m]); if (memoL.size > 3000) memoL.clear(); memoL.set(s, r); } return r; }
 { const P = CanvasRenderingContext2D.prototype, fT = P.fillText, sT = P.strokeText, mT = P.measureText;
@@ -603,6 +603,45 @@ function majSaut(dt) { J.sautCd = Math.max(0, (J.sautCd || 0) - dt); J.gelR = Ma
   if (keys.w) robot.position.addScaledVector(avant(), 9 * dt);
   if (J.sautT <= 0) { robot.position.y = 0; J.secousse += 3; Son.impact(); seisPic(90); poussiere(robot.position);
     if (M && M.etat !== "mort" && Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) < 50) { M.hp -= 160; M.flinch = 1; gel = 0.08; ticket("Retombée sur le monstre."); } } }
+/* ================= Kerema, en sourdine (Mauk Tenieb, 29 nov. 2026 : signes 1, 3 et 4) =================
+   chevalets de pompage qui hochent la tête sur les boulevards, torchères à l'horizon ; plaque émaillée КЕРЕМА et manomètre K dans la cabine */
+const PETROLE = { chevalets: [], torches: [], k: 0, kAff: -1 };
+{ const acier = new THREE.MeshStandardMaterial({ color: 0x2b2724, roughness: 0.7, metalness: 0.5 }), tete = new THREE.MeshStandardMaterial({ color: 0x5a4a30, roughness: 0.6, metalness: 0.4 });
+  let g0 = 11; const r = () => (g0 = (g0 * 16807) % 2147483647) / 2147483647, places = [];
+  for (let gx = -12; gx <= 12; gx += 3) for (let gz = -12; gz <= 12; gz += 3) { const x = gx * 70, z = gz * 70, d = Math.hypot(x, z + 250); if (d > 420 && d < 880) places.push([x + (r() - .5) * 20, z + (r() - .5) * 20]); }
+  places.sort(() => r() - 0.5).slice(0, 8).forEach(([x, z]) => { const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = r() * 6.28; g.scale.setScalar(1.5 + r() * 0.6);
+    const b = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.castShadow = true; g.add(o); return o; };
+    b(12, 0.8, 3.4, acier, 0, 0.4, 0); for (const sz of [-1, 1]) { const j = b(0.6, 8, 0.6, acier, 0, 4.2, sz * 1.1); j.rotation.x = sz * 0.14; }
+    const fl = new THREE.Group(); fl.position.set(0, 8.2, 0); g.add(fl); const poutre = new THREE.Mesh(new THREE.BoxGeometry(13, 0.9, 0.9), acier); fl.add(poutre);
+    const cheval = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 1, 16, 1, false, -0.9, 1.8), tete); cheval.rotation.x = Math.PI / 2; cheval.position.set(6.8, -0.6, 0); fl.add(cheval);
+    const tige = b(0.15, 7, 0.15, acier, 7.6, 3.6, 0); const contre = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.7, 14), acier); contre.rotation.x = Math.PI / 2; contre.position.set(-5, 2.8, 0); g.add(contre);
+    scene.add(g); PETROLE.chevalets.push({ fl, tige, ph: r() * 6.28, v: 0.7 + r() * 0.4 }); });
+  for (let i = 0; i < 4; i++) { const a = -1.9 + i * 1.25 + r() * 0.4, d = 1500 + r() * 400, x = Math.sin(a) * d, z = -250 - Math.cos(a) * d;
+    const mat = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 70, 8), acier); mat.position.set(x, 35, z); scene.add(mat);
+    const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: FX.feu[i % 3], blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, rotation: Math.PI / 2 }));
+    f.position.set(x, 88, z); f.scale.set(26, 46, 1); scene.add(f); PETROLE.torches.push({ f, ph: r() * 9 }); } }
+/* plaque émaillée et manomètre, collés au bas de la vitre au-dessus des pense-bêtes ; le glyphe du Kerema est tiré au hasard parmi les quatre signes du porte-clé de l'écosystème (Mauk Tenieb, 29 nov. 2026) */
+{ const pl = document.createElement("canvas"); pl.width = 160; pl.height = 232; const tp = new THREE.CanvasTexture(pl); tp.colorSpace = THREE.SRGBColorSpace;
+  const glyphe = new Image(); glyphe.src = `img/glyphe-${Math.floor(Math.random() * 4)}.png`; PETROLE.glyphe = glyphe;
+  const peint = () => { const g = pl.getContext("2d"), w = pl.width, h = pl.height; g.fillStyle = "#d9c79a"; g.beginPath(); g.roundRect(0, 0, w, h, 14); g.fill(); g.fillStyle = "#7a0f12"; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 10); g.fill();
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, "rgba(255,255,255,.16)"); gr.addColorStop(0.45, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(6, 6, w - 12, h - 12);
+    if (glyphe.complete && glyphe.naturalWidth) { const k = Math.min((w - 40) / glyphe.naturalWidth, (h - 44) / glyphe.naturalHeight); g.drawImage(glyphe, (w - glyphe.naturalWidth * k) / 2, (h - glyphe.naturalHeight * k) / 2, glyphe.naturalWidth * k, glyphe.naturalHeight * k); }
+    for (let n = 0; n < 14; n++) { const x = Math.random() * w, y = Math.random() * h, r = 1 + Math.random() * 3.5; g.fillStyle = Math.random() < .5 ? "#2a1810" : "#c9b48a"; g.beginPath(); g.ellipse(x, y, r, r * 0.7, Math.random() * 3, 0, 7); g.fill(); } tp.needsUpdate = true; };
+  peint(); glyphe.onload = () => { peint(); PETROLE.kAff = -1; };
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.232), new THREE.MeshStandardMaterial({ map: tp, roughness: 0.3, metalness: 0.15 })); plaque.position.set(-2.95, HB + 0.6, ZF + 0.035); plaque.rotation.z = 0.04; cab.add(plaque);
+  const mc = document.createElement("canvas"); mc.width = mc.height = 128; PETROLE.mc = mc; PETROLE.mt = new THREE.CanvasTexture(mc); PETROLE.mt.colorSpace = THREE.SRGBColorSpace;
+  const mano = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: PETROLE.mt, roughness: 0.3 })); mano.position.set(2.95, HB + 0.6, ZF + 0.035); cab.add(mano);
+  const bague = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.01, 8, 32), new THREE.MeshStandardMaterial({ color: 0x9a7a4a, metalness: 0.8, roughness: 0.3 })); bague.position.copy(mano.position); cab.add(bague); }
+function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k; g.fillStyle = "#ece3c8"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = "#2a2018"; g.lineWidth = 2;
+  for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5; g.beginPath(); g.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); g.lineTo(64 + Math.cos(a) * (i % 5 ? 44 : 38), 64 + Math.sin(a) * (i % 5 ? 44 : 38)); g.stroke(); }
+  g.strokeStyle = "#c9302a"; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 47, Math.PI * 0.75 + 0.8 * Math.PI * 1.5, Math.PI * 2.25); g.stroke();
+  const gl = PETROLE.glyphe; if (gl && gl.complete && gl.naturalWidth) { const k = 34 / gl.naturalHeight; g.globalAlpha = 0.9; g.filter = "brightness(0.25)"; g.drawImage(gl, 64 - gl.naturalWidth * k / 2, 80, gl.naturalWidth * k, 34); g.filter = "none"; g.globalAlpha = 1; } const a = Math.PI * 0.75 + v * Math.PI * 1.5;
+  g.strokeStyle = "#111"; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); g.stroke(); g.fillStyle = "#111"; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill(); PETROLE.mt.needsUpdate = true; }
+let pompeT = 1;
+function majPetrole(dt, t) { for (const c of PETROLE.chevalets) { const a = Math.sin(t * c.v + c.ph) * 0.3; c.fl.rotation.z = a; c.tige.position.y = 3.6 + a * 8; }
+  for (const f of PETROLE.torches) { const k = 0.75 + 0.25 * Math.sin(t * 7 + f.ph) * Math.sin(t * 3.1 + f.ph * 2); f.f.scale.set(24 + 6 * k, 40 + 14 * k, 1); f.f.material.opacity = 0.65 + 0.35 * k; }
+  if (J && mode === "combat") { PETROLE.k = Math.min(1, Math.max(0, PETROLE.k + (J.frappeT > 0 ? dt * 0.9 : 0) + (J.laserC > 0 ? dt * 0.6 : 0) - dt * 0.04)); pompeT -= dt; if (pompeT <= 0) { pompeT = 1.6 + Math.random() * 0.3; Son.pompe(); } }
+  if (Math.abs(PETROLE.k - PETROLE.kAff) > 0.01) { PETROLE.kAff = PETROLE.k; dessineMano(); } }
 /* ================= wyrm : corps de serpent sans pattes =================
    tube de 140 m recalculé à chaque image le long du chemin parcouru par la tête (follow-the-leader) ; ondulation croissante vers la queue */
 const WY = { S: 64, R: 14, L: 140, pts: [], actif: false };
@@ -644,7 +683,7 @@ function majWyrm(dt, t) { if (!WY.actif) return; const e = monstre.scale.x;
    couche visuelle seule, posée après la simulation : elle ne touche ni les collisions ni la visée */
 const torse = corps.children.find(c => c.isMesh), AN = { capAv: 0, queueV: 0, queueA: 0, sq: 0, sqV: 0, etatAv: "", teteY: 0, teteX: 0 };
 const vT = new THREE.Vector3(), vM = new THREE.Vector3();
-function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort"; majWyrm(dt, t); majSquelette(dt, t);
+function animer(dt, t) { if (!M || dt <= 0) return; const vivant = M.etat !== "mort"; majWyrm(dt, t); majSquelette(dt, t); majPetrole(dt, t);
   /* tête : suit la cabine avec retard, angles bornés */
   tete.getWorldPosition(vT); tetM.getWorldPosition(vM); const loc = vT.clone(); monstre.worldToLocal(loc); const tl = vM.clone(); monstre.worldToLocal(tl);
   const dx = loc.x - tl.x, dz = loc.z - tl.z, dy = loc.y - tl.y, yaw = clamp(Math.atan2(dx, dz), -0.6, 0.6), pitch = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.45, 0.35);
@@ -709,6 +748,8 @@ const Son = {
   pasMonstre(k) { if (!this.un("tonnerre", 3, 0.9 * k, 0.75)) { this.ton(36, 0.9, "sine", 0.6 * k, -10); this.bruit(0.4, 120, 0.4 * k, 0.6); } },
   vanne() { if (!this.joue("vapeur", 0.8)) this.bruit(1.2, 2600, 0.35, 0.8); },
   relais() { this.bruit(0.05, 3200, 0.35, 2); },
+  /* 29 nov. 2026 (Mauk Tenieb) : sous le ronflement, le battement lent d'une pompe — à la limite de l'audible */
+  pompe() { if (!this.ctx) return; this.ton(34, 0.34, "sine", 0.11, -6); setTimeout(() => this.ton(29, 0.46, "sine", 0.08, -6), 300); },
   coup() { this.ton(70, 0.5, "triangle", 0.5, -35); if (!this.un("metal", 4, 1, 0.7)) this.bruit(0.35, 700, 0.6, 0.8); },
   impact() { this.ton(40, 1.1, "sawtooth", 0.4, -12); if (!(this.un("metal", 4, 1, 0.55) && this.un("tonnerre", 3, 0.8, 1.1))) { this.bruit(0.9, 380, 0.7, 0.6); this.bruit(0.3, 4000, 0.1); } },
   cri() { if (!this.joue("cri", 1, 0.9 + Math.random() * 0.2)) { [130, 137, 196].forEach((f, i) => this.ton(f, 1.8, "sawtooth", 0.18, -80 - i * 10)); this.bruit(1.6, 600, 0.25, 0.5); } },
@@ -777,7 +818,7 @@ function nouveau() {
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
   appliqueForme(forme, type);
   M = { forme, type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -400), cap: 0, hp: (4800 + (nuitN - 1) * 1400) * PV[type], hpMax: (4800 + (nuitN - 1) * 1400) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
-  essaim.forEach(e => e.g.visible = false); pouvoirs(forme);
+  essaim.forEach(e => e.g.visible = false); pouvoirs(forme); { const o = OFFSPRING[Math.floor(Math.random() * OFFSPRING.length)]; M.nom = o[0]; M.filiation = o[1]; }
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
   carcasses.splice(0).forEach(c => { scene.remove(c); c.geometry.dispose(); c.material.dispose(); });
@@ -785,6 +826,7 @@ function nouveau() {
   ruines.forEach(u => { u.tombe = false; u.k = 1; u.g.scale.y = 1; u.g.rotation.z = 0; });
   fissures = []; dessinFissures(); seis = []; tickets = []; J.debut = performance.now();
   ticket(nuitN === 1 ? "QG : lutteur quadrupède signalé au nord, dans la cité." : type === "colosse" ? "QG : nuit " + nuitN + ". Un colosse, deux fois plus haut. Recule quand il se cabre." : type === "volant" ? "QG : nuit " + nuitN + ". Un volant. Il pique sur la vitre : pas de côté." : type === "colonie" ? "QG : nuit " + nuitN + ". Une colonie : quatre ouvrières et leur reine. Abats la reine : sonnée, elle fige ses ouvrières." : type === "amphibie" ? "QG : nuit " + nuitN + ". Un amphibie sous la nappe. Le sol bouillonne avant la morsure : pas de côté." : "QG : nuit " + nuitN + ". Un lutteur plus lourd, plus rapide.");
+  ticket("QG : " + M.nom + " — " + M.filiation + ".");
 }
 
 /* ================= messages ================= */
@@ -1083,6 +1125,10 @@ function blesser(f) {
 }
 
 /* ================= simulation : monstre ================= */
+/* 29 nov. 2026 (Mauk Tenieb) : les monstres prennent au hasard le nom des Offspring du Lore (« Mighty Fauna Sips Your Gas! », Act III), avec leur filiation ; ces noms valent pour toutes les langues */
+const OFFSPRING = [["Flare Jackal", "BakuPotamia × Shell"], ["Shadow Refinery", "BarbaCarcosa × Exxon"], ["Neon Slicer", "Interzone × Mobil"], ["Rooted Tanker", "Masko-gonian Bull × Chevron"], ["Venom Ledger", "Poisoned Bedtime Story × Texaco"], ["Crude Stinger", "BakuPotamia × Gulf"], ["Dual Seep", "BarbaCarcosa × BP"],
+  ["Cycle Burner", "BakuPotamia × The Wheel of Fortune"], ["Shadow Tyrant", "BarbaCarcosa × The Emperor"], ["Neon Ruin", "Interzone × The Tower"], ["Masked Charioteer", "Masko-gonian Bull × The Chariot"], ["Labyrinthine Preacher", "Poisoned Bedtime Story × The Pope"],
+  ["Iron Restraint", "BakuPotamia × Gevurah"], ["Spectral Sovereign", "BarbaCarcosa × Malkuth"], ["Chaotic Orator", "Interzone × Hod"], ["Generative Titan", "Masko-gonian Bull × Chesed"], ["Shadowed Sage", "Poisoned Bedtime Story × Chokhmah"]];
 const posTete = new THREE.Vector3(), essaim = [];
 function majEssaim(dt) {
   const mort = M.etat === "mort", rapide = 1 + (nuitN - 1) * 0.08; let actif = essaim.some(e => e.etat === "menace" || e.etat === "charge");
@@ -1366,7 +1412,7 @@ function allumage() {
 function fin(gagne) {
   if (mode !== "combat") return; mode = "fin"; videJets(); document.exitPointerLock?.(); ecran.hidden = false;
   const sec = Math.round((performance.now() - J.debut) / 1000), mm = n => Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " s";
-  const nomE = NOMS[M.forme] || NOMS[M.type] || "Monstre", score = gagne ? 1000 * nuitN + Math.max(0, 600 - sec) + Math.round(J.structure) * 5 : Math.round((1 - M.hp / M.hpMax) * 500);
+  const nomE = M.nom || NOMS[M.forme] || NOMS[M.type] || "Monstre", score = gagne ? 1000 * nuitN + Math.max(0, 600 - sec) + Math.round(J.structure) * 5 : Math.round((1 - M.hp / M.hpMax) * 500);
   const partie = { d: new Date().toISOString().slice(0, 16).replace("T", " "), mode: choix, ennemi: nomE, nuit: nuitN, gagne, sec, structure: Math.round(J.structure), score };
   prog.parties.unshift(partie); prog.parties.length = Math.min(prog.parties.length, 50);
   if (gagne) prog.victoires++;
