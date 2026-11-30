@@ -1683,4 +1683,8 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
+/* 30 nov. 2026 (Mauk Tenieb) : Baku Boom interrompt KorhoBot et ramène dans la Borne d'Insert Koin, dans la langue du joueur ; la partie interrompue reste hors palmarès */
+window.__ikBoom = () => { mode = "interrompu"; try { document.exitPointerLock?.(); Son.ctx?.suspend(); } catch (e) {}
+  const R = /github\.io$/.test(location.hostname) ? "https://mauktenieb.github.io/insertkoin/" : "../insertkoin/";
+  location.href = R + (lireLang() === "fr" ? "fr.html" : ""); };
 window.__cabine = { get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
