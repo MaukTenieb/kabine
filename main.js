@@ -264,27 +264,39 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     BV.forEach(c => { axe(c, 18, 8, 0); axe(c, 18, 8, 1); mili.push([c, 4, 0], [c, 4, 1]); for (const o of [5.5, 9, 12.5, 16]) for (const sg of [-1, 1]) tirets.push([c + sg * o, 0], [c + sg * o, 1]); });
     RU.forEach(c => { axe(c, 7, 4, 0); axe(c, 7, 4, 1); tirets.push([c, 0], [c, 1]); });
     const pose = (im, lst, h, y) => { const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); lst.forEach(([c, w, ns], i) => { m4.compose(ns ? new THREE.Vector3(0, y, c) : new THREE.Vector3(c, y, 0), qq, ns ? new THREE.Vector3(L * 2, h, w) : new THREE.Vector3(w, h, L * 2)); im.setMatrixAt(i, m4); }); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); };
-    pose(new THREE.InstancedMesh(plan, monde(0x4a4a48, 12, 0.92), voies.length), voies.map(([c, d, ns]) => [c, d * 2, ns]), 1, 0.03);
+    pose(new THREE.InstancedMesh(plan, new THREE.MeshStandardMaterial({ color: 0x2e2e30, roughness: 0.85 }), voies.length), voies.map(([c, d, ns]) => [c, d * 2, ns]), 1, 0.03);
     pose(new THREE.InstancedMesh(bloc, monde(0xa7a298, 6, 0.95), trot.length), trot, 0.18, 0);
-    pose(new THREE.InstancedMesh(bloc, new THREE.MeshStandardMaterial({ color: 0x3d4a2e, roughness: 1 }), mili.length), mili, 0.25, 0);
-    const PAS = 12, N1 = Math.floor(1200 / PAS), ti = new THREE.InstancedMesh(plan, new THREE.MeshStandardMaterial({ color: 0xcfc9b8, roughness: 0.85 }), tirets.length * N1), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); let n = 0;
-    tirets.forEach(([c, ns]) => { for (let j = 0; j < N1; j++) { const t = -600 + j * PAS; m4.compose(ns ? new THREE.Vector3(t, 0.05, c) : new THREE.Vector3(c, 0.05, t), qq, ns ? new THREE.Vector3(4.5, 1, 0.15) : new THREE.Vector3(0.15, 1, 4.5)); ti.setMatrixAt(n++, m4); } });
+    pose(new THREE.InstancedMesh(bloc, monde(0x4a5236, 8, 1), mili.length), mili, 0.25, 0);
+    const PAS = 12, N1 = Math.floor(1200 / PAS), ti = new THREE.InstancedMesh(plan, new THREE.MeshStandardMaterial({ color: 0xb8b4a8, roughness: 0.9, transparent: true, opacity: 0.65 }), tirets.length * N1), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); let n = 0;
+    tirets.forEach(([c, ns]) => { for (let j = 0; j < N1; j++) { const t = -600 + j * PAS; m4.compose(ns ? new THREE.Vector3(t, 0.05, c) : new THREE.Vector3(c, 0.05, t), qq, ns ? new THREE.Vector3(6, 1, 0.3) : new THREE.Vector3(0.3, 1, 6)); ti.setMatrixAt(n++, m4); } });
     ti.count = n; ti.receiveShadow = true; ti.frustumCulled = false; scene.add(ti); }
   /* voitures garées le long des rues, gabarit européen 4,2 × 1,8 m, couleurs de parc automobile réel */
-  const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV);
-  const COUL = [0x8a8d90, 0x1d1f22, 0xe6e6e2, 0x6f1d1b, 0x2a3a52, 0x9b9b8f, 0x3f4a3a, 0xb8b2a4];
+  const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV + 400);
+  const COUL = [0x8f8a7c, 0x2a2c2e, 0xb9b3a2, 0x6a3a2c, 0x46566a, 0x7d7a6c, 0x4a5240, 0x9c8c6c, 0x7a4a34]; /* teintes d'époque délavées (audit externe) */
   let nv = 0; for (let tries = 0; nv < NV && tries < 6000; tries++) { const rue = rnd() < 0.5, gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, cote = rnd() < .5 ? -1 : 1;
     const x = rue ? gx * 70 + 35 + cote * 8 : along, z = rue ? along : gx * 70 + 35 + cote * 8; if (false) continue;
     m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rue ? 0 : Math.PI / 2), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
-  voit.count = nv;
+  /* 1er déc. 2026 (audit externe : « aucun objet de taille connue ») : voitures et autobus sur les trois boulevards centraux où se joue le combat — garées le long des trottoirs, abandonnées en travers des voies */
+  for (const c of [-210, 0, 210]) for (const ns of [0, 1]) for (let t = -560; t <= 560 && nv < NV + 400; t += 7) { if (Math.abs(t - 210 * Math.round(t / 210)) < 26 || Math.abs(t) < 30 && c === 0) continue;
+    const r = rnd(); if (r > 0.62) continue; const garee = r < 0.4, cote = rnd() < .5 ? -1 : 1, off = garee ? cote * 16.3 : cote * (4 + rnd() * 11), ang = (ns ? Math.PI / 2 : 0) + (garee ? 0 : (rnd() - .5) * 1.6);
+    m.compose(ns ? new THREE.Vector3(t, 0, c + off) : new THREE.Vector3(c + off, 0, t), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
+  voit.count = nv; voit.frustumCulled = false;
+  { const NB = 26, bus = new THREE.InstancedMesh(new THREE.BoxGeometry(2.55, 3.1, 12).translate(0, 1.55, 0), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), NB); let nb = 0;
+    for (let i = 0; i < 80 && nb < NB; i++) { const c = [-210, 0, 210][Math.floor(rnd() * 3)], ns = rnd() < .5, t = (rnd() - .5) * 1100; if (Math.abs(t - 210 * Math.round(t / 210)) < 30) continue; const off = (rnd() < .5 ? -1 : 1) * (6 + rnd() * 9);
+      m.compose(ns ? new THREE.Vector3(t, 0, c + off) : new THREE.Vector3(c + off, 0, t), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (ns ? Math.PI / 2 : 0) + (rnd() - .5) * 0.7), new THREE.Vector3(1, 1, 1)); bus.setMatrixAt(nb, m); bus.setColorAt(nb++, new THREE.Color([0xc9a227, 0x7c8a94, 0xa83a2a, 0xd8d2c0][Math.floor(rnd() * 4)])); }
+    bus.count = nb; bus.castShadow = true; bus.frustumCulled = false; scene.add(bus); }
   /* arbres d'alignement : tronc et houppier, 9 à 14 m */
-  const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
+  const NA = 720, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
   const houp = new THREE.InstancedMesh((() => { /* houppier en lobes : trois masses soudées, bord déchiqueté, plus sombre dessous */ const g = new THREE.IcosahedronGeometry(1, 2), pa = g.attributes.position, v = new THREE.Vector3(), col = [];
     for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const lobe = 1 + 0.28 * Math.sin(v.x * 4.1 + 1) * Math.sin(v.z * 3.7) + 0.22 * Math.sin(v.y * 5.3 + v.x * 2) + 0.12 * Math.sin(v.x * 13 + v.z * 11 + v.y * 7); v.multiplyScalar(lobe); if (v.y < -0.2) v.y = -0.2 - (v.y + 0.2) * 0.35; pa.setXYZ(i, v.x, v.y, v.z); const k = 0.55 + 0.45 * clamp((v.y + 0.4) / 1.4, 0, 1); col.push(k, k, k); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g.translate(0, 1.1, 0); })(), new THREE.MeshStandardMaterial({ color: 0x2f3a26, roughness: 0.95, vertexColors: true, flatShading: false }), NA);
   let na = 0; for (let tries = 0; na < NA && tries < 4000; tries++) { const gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, x = rnd() < .5 ? gx * 70 + 35 + 12 : along, z = x === along ? gx * 70 + 35 + 12 : along;
     if (false) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
     m.compose(new THREE.Vector3(x, 4.2 * hs, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.3), new THREE.Vector3(3.6 * hs, 3.2 * hs, 3.6 * hs)); houp.setMatrixAt(na++, m); }
+  /* arbres d'alignement sur les terre-pleins des boulevards centraux, tous les 14 m */
+  for (const c of [-210, 0, 210]) for (const ns of [0, 1]) for (let t = -560; t <= 560 && na < NA; t += 14) { if (Math.abs(t - 210 * Math.round(t / 210)) < 30) continue; const hs = 0.85 + rnd() * 0.4, x = ns ? t : c, z = ns ? c : t;
+    m.compose(new THREE.Vector3(x, 0.25, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m); m.compose(new THREE.Vector3(x, 4.4 * hs, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.3), new THREE.Vector3(3.6 * hs, 3.2 * hs, 3.6 * hs)); houp.setMatrixAt(na++, m); }
+  tronc.frustumCulled = houp.frustumCulled = false;
   tronc.count = houp.count = na; /* 29 nov. : feuillage hors du calcul d'ombre — 400 houppiers doublaient le coût de la carte d'ombre (mesure : 10 images/s sur Radeon Vega 8) */ scene.add(tronc, houp);
   voit.castShadow = true; scene.add(voit);
   for (const [px, pz] of [[-260, -420], [240, -90]]) { const py = new THREE.Group(); py.position.set(px, 0, pz);
@@ -924,8 +936,29 @@ function lieModele(id) { const m = MOD[id]; if (m.mesh) return m.mesh;
   art.forEach((a, i) => a.rotation.copy(rot[i])); corps.quaternion.copy(q0); m.mesh = mesh; return mesh; }
 function modeleSculpte(f) { cachesM.forEach(o => o.visible = true); cachesM = []; Object.values(MOD).forEach(m => { if (m.mesh) m.mesh.visible = false; }); modeleVu = null;
   if (!MOD[f] || M?.type === "colonie") { poseModele(null); return; } if (M?.type === "volant") corps.scale.set(1, 1, 1); const mesh = lieModele(f); poseModele(MOD[f]); mesh.visible = true; modeleVu = f;
+  peauTriplan(mesh);
   { const d = mesh.material; for (const k of ["map", "normalMap", "roughness", "metalness", "envMapIntensity"]) d[k] = matPeau[k]; d.color.copy(matPeau.color); d.normalScale.copy(matPeau.normalScale); d.emissive.setHex(0); d.emissiveMap = null; d.needsUpdate = true; }
   corps.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.modele && o !== pointFaible && o.visible && !o.isSprite && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.visible = false; cachesM.push(o); } }); }
+/* 1er déc. 2026 (audit externe, gravité 5 : « monstre en pâte à modeler ») : sur le modèle sculpté, la peau se projette sur trois axes à l'échelle réelle (un motif tous les 4 m environ)
+   au lieu des coordonnées du générateur 3D qui l'écrasaient en gris uniforme ; ventre et pattes plus sombres, boue jusqu'à 8 m, albédo ramené dans la plage d'une peau réelle */
+function peauTriplan(mesh) { const d = mesh.material; if (d.userData.triplan) return; d.userData.triplan = true; const g = mesh.geometry; g.computeBoundingBox(); const bb = g.boundingBox, H = Math.max(1e-3, bb.max.y - bb.min.y);
+  const U = { uEch: { value: 6.5 / H }, uMin: { value: bb.min.y }, uH: { value: H } };
+  d.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = "varying vec3 vTP; varying vec3 vTN;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vTP = transformed; vTN = normalize(objectNormal);");
+    sh.fragmentShader = "uniform float uEch, uMin, uH; varying vec3 vTP; varying vec3 vTN;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
+      vec3 bw = pow(abs(vTN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z + 1e-4);
+      vec4 tx = texture2D(map, vTP.zy * uEch) * bw.x + texture2D(map, vTP.xz * uEch) * bw.y + texture2D(map, vTP.xy * uEch) * bw.z;
+      vec4 tl = texture2D(map, vTP.zy * uEch * 0.23 + 0.31) * bw.x + texture2D(map, vTP.xz * uEch * 0.23 + 0.31) * bw.y + texture2D(map, vTP.xy * uEch * 0.23 + 0.31) * bw.z;
+      float hgt = 0.25 * dot(tx.rgb, vec3(0.333)) + dot(tl.rgb, vec3(0.333));
+      diffuseColor *= tx * (0.7 + 0.6 * tl.g) * 0.95;
+      float hN = clamp((vTP.y - uMin) / uH, 0.0, 1.0);
+      diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.02, 0.45, hN)) * mix(0.75, 1.0, smoothstep(-0.6, 0.4, vTN.y));
+      float boue = (1.0 - smoothstep(0.06, 0.2 + 0.08 * tl.r, hN));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.13, 0.1), boue * 0.75);`).replace("#include <normal_fragment_maps>", `
+      { vec2 dH = vec2(dFdx(hgt), dFdy(hgt)) * 1.1; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+        normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`);
+  };
+  d.customProgramCacheKey = () => "triplan"; mesh.castShadow = true; mesh.receiveShadow = true; d.needsUpdate = true; }
 Object.keys(MODELES).forEach(id => chargeModele(id).catch(() => {}));
 const LUEURS = {};
 function appliqueForme(f, type) {
