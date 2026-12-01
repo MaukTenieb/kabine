@@ -754,7 +754,7 @@ const FUMEES = (() => { const N = 256, hash = (x, y, k) => { const h = Math.sin(
 const fumee = (couleur, opa) => new THREE.SpriteMaterial({ map: FUMEES[Math.floor(Math.random() * 4)], color: couleur, transparent: true, depthWrite: false, opacity: 0, rotation: Math.random() * 6.28 });
 const tVap = srgb(new THREE.CanvasTexture(toile(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, 'rgba(235,235,230,0.55)'); r.addColorStop(1, 'rgba(235,235,230,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })));
 const etins = [];
-function etincelles(pos, n = 18) { for (let i = 0; i < n; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tEtin, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffffff })); sp.position.copy(pos); sp.scale.setScalar(2.5 + Math.random() * 2); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 40, Math.random() * 30, (Math.random() - .5) * 40), t: 0, d: 0.7 + Math.random() * 0.5 }; scene.add(sp); etins.push(sp); } }
+function etincelles(pos, n = 18, teinte = 0xffffff) { for (let i = 0; i < n; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tEtin, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: teinte })); sp.position.copy(pos); sp.scale.setScalar(2.5 + Math.random() * 2); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 40, Math.random() * 30, (Math.random() - .5) * 40), t: 0, d: 0.7 + Math.random() * 0.5 }; scene.add(sp); etins.push(sp); } }
 let vapT = 0;
 function vapeur() { vapT -= 1 / 60; if (vapT > 0) return; vapT = 0.06; const sp = new THREE.Sprite(fumee(0xeceae4)); const p = new THREE.Vector3((Math.random() - .5) * 4, -1.5, -3.4); tete.localToWorld(p); sp.position.copy(p); sp.scale.setScalar(2.2); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 3, 4 + Math.random() * 3, (Math.random() - .5) * 2), t: 0, d: 2.8, vap: true, s0: 2.2, g: 1.8 + Math.random(), o0: 0.85, rot: (Math.random() - .5) * 0.8 }; scene.add(sp); etins.push(sp); }
 function poussiere(pos) { for (let i = 0; i < 4; i++) { const sp = new THREE.Sprite(fumee(0x8f7f6a)); sp.material.fog = true; sp.position.set(pos.x + (Math.random() - .5) * 8, 3, pos.z + (Math.random() - .5) * 8); sp.scale.setScalar(8); sp.userData.v = 0; scene.add(sp); nuages.push(sp); } }
@@ -1085,11 +1085,25 @@ function resoudreFrappe() {
    l'arme des cibles hors de portée du poing (volant en altitude, ouvrières), payée en chaleur */
 const LASER = { get portee() { return 420 + 60 * prog.amel.laser; }, charge: 0.45, tir: 0.7, recharge: 4, chaleur: 30 };
 const rayon = new THREE.Group(); scene.add(rayon); rayon.visible = false;
-const matCoeur = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-const matHalo = new THREE.MeshBasicMaterial({ color: 0xff8a3c, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-const coeur = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1, 10, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), matCoeur);
-const halo = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 1, 12, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2), matHalo);
-rayon.add(coeur, halo);
+/* 1er déc. 2026 (Mauk Tenieb : « laser bioluminescent aux couleurs aléatoires de la Fauna Korhogo ») : à chaque tir, la teinte d'un des 18 Masks
+   (palette canonique d'Insert Koin) ; cœur presque blanc, deux gaines aux bords fondus, ondes et points de lumière qui filent comme du plancton */
+const FAUNA_TEINTES = ["#d32f2f", "#4fc3f7", "#78909c", "#ab47bc", "#9e9e9e", "#546e7a", "#42a5f5", "#ffd54f", "#ff7043", "#f48fb1", "#90a4ae", "#bf360c", "#66bb6a", "#8d6e63", "#bdbdbd", "#ef6c00", "#ffa726", "#e53935"];
+const teinteLaser = new THREE.Color(0xff8a3c);
+const matBio = (rayonRel, pente, gain) => new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+  uniforms: { c: { value: teinteLaser }, t: { value: 0 }, L: { value: 1 }, k: { value: 0 }, blanc: { value: rayonRel } },
+  vertexShader: "varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vN=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}",
+  fragmentShader: `uniform vec3 c;uniform float t,L,k,blanc;varying vec2 vUv;varying vec3 vN,vV;
+  float h(float x){return fract(sin(x*91.37)*43758.5453);}
+  void main(){float f=abs(dot(normalize(vN),normalize(vV)));float g=pow(f,${pente.toFixed(1)});
+    float a=vUv.y*L;float onde=0.62+0.38*sin(a*0.11-t*34.0)*sin(a*0.023-t*9.0);
+    float cel=floor(a*0.55);float pt=step(0.93,h(cel+floor(t*30.0)*7.0))*smoothstep(0.5,0.0,abs(fract(a*0.55)-0.5));
+    float bouts=smoothstep(0.0,0.015,vUv.y)*smoothstep(1.0,0.97,vUv.y);
+    vec3 col=mix(c,vec3(1.0),blanc*g);
+    gl_FragColor=vec4(col*g*k*bouts*(onde+pt*1.6)*${gain.toFixed(1)},1.0);}` });
+const matCoeur = matBio(0.45, 2.0, 2.4), matHalo = matBio(0.0, 2.5, 2.0), matAura = matBio(0.0, 3.5, 0.9);
+const cyl = r => new THREE.CylinderGeometry(r, r, 1, 20, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
+const coeur = new THREE.Mesh(cyl(0.8), matCoeur), halo = new THREE.Mesh(cyl(2.4), matHalo), aura = new THREE.Mesh(cyl(6), matAura);
+rayon.add(coeur, halo, aura);
 const lueurImpact = new THREE.PointLight(0xff6a2a, 0, 90, 1.6); scene.add(lueurImpact);
 const laserDe = new THREE.Vector3(), laserA = new THREE.Vector3();
 function laser() {
@@ -1104,6 +1118,7 @@ function viseLaser() {
   return { oeil, vise };
 }
 function tirLaser() {
+  teinteLaser.set(FAUNA_TEINTES[Math.floor(Math.random() * FAUNA_TEINTES.length)]); { const hsl = {}; teinteLaser.getHSL(hsl); teinteLaser.setHSL(hsl.h, hsl.s, Math.max(hsl.l, 0.58)); } lueurImpact.color.copy(teinteLaser);
   J.laserR = LASER.tir; J.laserT = LASER.recharge - 0.8 * prog.amel.laser; J.ch = Math.min(100, J.ch + chaud(LASER.chaleur)); J.laserTouche = false;
   Son.laser(); J.secousse += 0.6; rouge = Math.max(rouge, 0.25);
 }
@@ -1113,7 +1128,7 @@ function testeLaser(dernier) {
   const angleVers = p => { const v = p.clone().sub(oeil); return [Math.acos(clamp(vise.dot(v.clone().normalize()), -1, 1)) * 180 / Math.PI, v.length()]; };
   /* ouvrières d'abord : un tir les abat */
   for (const e of essaim) if (e.g.visible && e.etat !== "abattue" && M.etat !== "mort") { const c = e.g.position.clone(); c.y += 9; const [a, d] = angleVers(c);
-    if (a < Math.atan(9 / d) * 57.3 + 1.5 && d < LASER.portee) { e.etat = "abattue"; laserA.copy(c); etincelles(c, 14); poussiere(e.g.position); ticket("Ouvrière abattue."); return true; } }
+    if (a < Math.atan(9 / d) * 57.3 + 1.5 && d < LASER.portee) { e.etat = "abattue"; laserA.copy(c); etincelles(c, 14, teinteLaser); poussiere(e.g.position); ticket("Ouvrière abattue."); return true; } }
   if (M.etat === "mort") return false;
   /* tailles angulaires réelles : cou de 5 m de rayon, corps de 16 m (mis à l'échelle du monstre) */
   const ech = monstre.scale.x * (M.type === "volant" ? 0.7 : 1);
@@ -1123,7 +1138,7 @@ function testeLaser(dernier) {
   if (d < LASER.portee && a < Math.atan(5 * ech / d) * 57.3 + 1) { dg = M.faible > 0 ? 320 : 120; if (M.plaie) { M.plaie = null; ticket("Plaie cautérisée."); } if (M.faible > 0) { gel = 0.08; M.flinch = 1; } ticket(M.faible > 0 ? "Laser au cou." : "Laser sur la gorge : il encaisse."); }
   else if (dc < LASER.portee && ac < Math.atan(16 * ech / dc) * 57.3) { dg = 60; cible.copy(centre); ticket("Laser sur le corps."); }
   if (!dg) { if (dernier) ticket(d > LASER.portee ? "Le faisceau se perd." : "Le faisceau le manque."); return false; }
-  laserA.copy(cible); etincelles(cible, 12); M.hp -= dg;
+  laserA.copy(cible); etincelles(cible, 12, teinteLaser); M.hp -= dg;
   if (M.type === "volant" && M.etat === "rode" && a < 14) { M.etat = "recul"; M.t = 4; M.faible = 4 * fam().cou; ticket("Touché en vol : il tombe, sonné."); }
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
@@ -1157,8 +1172,9 @@ function majLaser(dt) {
   if (J.laserR > 0) { J.laserR -= dt; if (!J.laserTouche) J.laserTouche = testeLaser(J.laserR <= 0); }
   const on = J.laserR > 0; rayon.visible = on;
   if (on) { const L = laserDe.distanceTo(laserA), k = J.laserR / LASER.tir, f = 0.8 + Math.random() * 0.4;
-    rayon.position.copy(laserDe); rayon.lookAt(laserA); coeur.scale.set(f * (0.5 + k), f * (0.5 + k), L); halo.scale.set(f * (0.6 + k), f * (0.6 + k), L); matHalo.opacity = 0.55 * k + 0.1;
-    lueurImpact.position.copy(laserA); lueurImpact.intensity = 900 * k; if (Math.random() < dt * 20) etincelles(laserA, 1); }
+    rayon.position.copy(laserDe); rayon.lookAt(laserA); coeur.scale.set(f * (0.5 + k), f * (0.5 + k), L); halo.scale.set(f * (0.6 + k), f * (0.6 + k), L); aura.scale.set(0.8 + 0.4 * k, 0.8 + 0.4 * k, L);
+    const tl = performance.now() / 1000; for (const m of [matCoeur, matHalo, matAura]) { m.uniforms.t.value = tl; m.uniforms.L.value = L; m.uniforms.k.value = 0.35 + 0.9 * k; }
+    lueurImpact.position.copy(laserA); lueurImpact.intensity = 900 * k; if (Math.random() < dt * 20) etincelles(laserA, 1, teinteLaser); }
   else lueurImpact.intensity = 0;
 }
 function vannes() { if (mode !== "combat" || J.chute) return; if (J.eau <= 0) { ticket("Réserve d'eau vide."); Son.bip(); return; } J.eau--; lavage(); J.ch = Math.max(0, J.ch - 20); Son.vanne(); ticket("Vannes ouvertes."); }
