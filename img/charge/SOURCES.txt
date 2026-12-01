@@ -1,7 +1,8 @@
 Écran de chargement de Kabine
-source          planche Midjourney de Mauk Tenieb (robot de 55 m, cité de panneaux, 1er déc. 2026)
-robot.webp      source agrandie ×2 (Lanczos, accentuation légère), puis passée dans Kamera (Insert Koin, fotofauna.html) : film Kodak Kodachrome 64, bleach bypass 2 à 45 %, contraste +20, saturation +12, poussières n° 12 à 30 %, vignettage 60 %
-spectre.webp    source passée dans Kamera : decim8 · NTSC 59.94
-argentique.webp source passée dans Kamera : film Kodak Tri-X 400
+source          planche Midjourney de Mauk Tenieb (robot de 55 m, cité de panneaux, 1er déc. 2026) ; inscription parasite du flanc de la cabine effacée, hautes lumières du ciel resserrées
+sélection       3 204 variantes d'effets de PhotoFauna rendues, 1 306 retenues après tri automatique (écart à l'original, image vide, doublons), puis deux juges extérieurs successifs
+robot.webp      source agrandie ×2 (Lanczos, accentuation légère), passée dans PhotoFauna (Insert Koin, fotofauna.html) : Camera+ « Oh Brother » version 2.3 ; puis noirs remontés vers #0b0908 avec grain, ogives ravivées vers #c9302a, fumée ramenée à la teinte du ciel
+spectre.webp    source passée dans PhotoFauna : Camera+ « Solarize » (effet Sabattier)
+argentique.webp source passée dans PhotoFauna : Creative Pack « Edgy Ember », puis Camera+ « Silent Movie » version 5.1 – 6.1.1 ; affichée 2 à 3 images par coupure
 masque.png      R : fenêtres, lampes et torchères ; V : ciel et fumée — calculés depuis l'image (couleur, luminance, composantes connexes)
 masque.png      B : profondeur calculée en local par Depth Anything V2 Small (format ONNX, fabio-sim/Depth-Anything-ONNX, Apache-2.0), ONNX Runtime
