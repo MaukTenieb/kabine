@@ -128,7 +128,7 @@ const nuit = heure < 6.5 || heure >= 20.5, crepu = !nuit && (heure < 8.5 || heur
 const cielHaut = new THREE.Color(nuit ? 0x0b1220 : crepu ? 0x3f4a63 : 0x7f95a6);
 const cielBas = new THREE.Color(nuit ? 0x26303d : crepu ? 0x8f7a6a : 0x7d7f80);
 scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0016);
-scene.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85)); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85));
+const hemi = new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85); scene.add(hemi); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85));
 const soleil = new THREE.DirectionalLight(crepu ? 0xffb27a : 0xffe2c4, nuit ? 0.25 : crepu ? 1.4 : 1.5);
 soleil.position.set(260, crepu ? 160 : 420, 120); soleil.target.position.set(0, 0, -250); scene.add(soleil, soleil.target);
 const soleilCab = soleil.clone(); soleilCab.target = new THREE.Object3D(); sceneCab.add(soleilCab, soleilCab.target); soleilCab.castShadow = !tactile;
@@ -168,7 +168,15 @@ const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliP
   const dome = new THREE.Mesh(geo, mat); scene.add(dome); window.__ciel = mat;
   /* jour et crépuscule : panorama photographique (pellicule inversible), répété en miroir pour effacer la couture */
   loader.load(nuit ? "tex/ciel_nuit.jpg" : ["tex/ciel.jpg", "tex/ciel2.jpg", "tex/ciel3.jpg"][Math.floor(Math.random() * 3)], t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(3, 1.7); t.offset.set(0, -0.7);
-    dome.material = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, color: crepu ? 0xffffff : 0xd6dde2 }); });
+    dome.material = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, color: crepu ? 0xffffff : 0xd6dde2 });
+    /* 1er déc. 2026 : le brouillard prend la couleur de l'horizon de la photo tirée (bande juste au-dessus de la ligne de terre),
+       les tours lointaines se fondent dans le ciel au lieu de s'y découper en aplats gris ; la lumière ambiante suit à moitié */
+    try { const im = t.image, W = 64, H = 256, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data, lum = y => { let a = 0; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; a += d[i] + d[i + 1] + d[i + 2]; } return a / W / 3; };
+      let sol = Math.round(H * 0.83); for (let y = Math.round(H * 0.6); y < H - 2; y++) if (lum(y) > 3 * lum(y + 2) && lum(y) > 40) { sol = y; break; }
+      let r = 0, v = 0, b = 0, n = 0; for (let y = Math.max(0, sol - Math.round(H * 0.06)); y < sol; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; r += d[i]; v += d[i + 1]; b += d[i + 2]; n++; }
+      const c = new THREE.Color().setRGB(r / n / 255, v / n / 255, b / n / 255, THREE.SRGBColorSpace).multiply(dome.material.color).multiplyScalar(0.92);
+      scene.fog.color.copy(c); hemi.color.lerp(c, 0.5); window.__horizon = c.getHexString(); } catch (e) {} });
 }
 const ciel = window.__ciel;
 
