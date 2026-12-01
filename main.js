@@ -155,8 +155,6 @@ const repliFacade = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#4a4d50"
 const repliSol = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#26292c"; g.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
 const nrm = (n, r) => { const t = loader.load(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); return t; };
 const tF = n => tex(n, [2, 2], repliPeau), PEAUX = { hydre: tF("peau_hydre"), griffon: tF("peau_griffon"), orang: tF("peau_orang"), wyverne: tF("peau_wyverne"), drake: tF("peau_drake"), squelette: tF("peau_os"), brasier: tF("peau_lave"), pustule: tF("peau_pustule"), regenere: tF("peau_puslave"), salamandre: tF("peau_elec"), givre: tF("peau_givre") };
-/* peau propre au wyrm dès que la planche Midjourney existe (outils/prompts-midjourney.md) ; sinon il garde celle de l'amphibie */
-loader.load("tex/peau_wyrm.jpg", t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; PEAUX.wyrm = t; }, undefined, () => {});
 const tPeauAmph = tex("peau_amphibie", [2, 2], repliPeau), tPeauCol = tex("peau_colosse", [2, 2], repliPeau), tPeauVol = tex("peau_volant", [2, 2], repliPeau), tPeauColo = tex("peau_colonie", [2, 2], repliPeau);
 const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliPeau), tFacade = tex("facades", [1, 1], repliFacade), tSol = tex("sol", [60, 60], repliSol);
 
@@ -1209,7 +1207,7 @@ function teleprompteur(racine = document) { racine.querySelectorAll(".ennemi spa
   if (sp.scrollWidth > sp.clientWidth + 1) { const tn = sp.lastChild; const w = document.createElement("i"); w.className = "tp"; w.textContent = t + "\u2003" + t + "\u2003"; tn.replaceWith(w); sp.classList.add("defile"); w.style.setProperty("--d", (t.length * 0.32 + 3) + "s"); } }); }
 addEventListener("resize", () => teleprompteur(ecran));
 /* 29 nov. 2026 (Mauk Tenieb) : les cartes des monstres oscillent d'une planche à l'autre — arc électrique, glitch ou image qui saute, au hasard */
-const VARIANTES = { colonie: 3, amphibie: 3, volant: 5, lutteur: 2, colosse: 2, hydre: 3, griffon: 2, orang: 2, wyrm: 2, drake: 2, wyverne: 2, squelette: 4, salamandre: 3, regenere: 4, brasier: 2, pustule: 2 };
+const VARIANTES = { givre: 2, salamandre: 2, regenere: 3, pustule: 2, brasier: 3, squelette: 2, wyrm: 4, wyverne: 2, griffon: 2, orang: 2, drake: 2, hydre: 2, colonie: 2, amphibie: 2, volant: 2, colosse: 2, lutteur: 2 };
 const echeances = new WeakMap();
 setInterval(() => { if (ecran.hidden || document.hidden) return; const now = performance.now();
   const cartes = [...ecran.querySelectorAll("img[data-v]")]; for (const im of cartes) if (!echeances.has(im)) echeances.set(im, now + 2500 + Math.random() * 5500);
