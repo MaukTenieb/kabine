@@ -82,8 +82,8 @@ document.documentElement.lang = LANG; traduire(document.body);
 setInterval(() => { const l = lireLang(); if (l !== LANG) { LANG = l; document.documentElement.lang = LANG; traduire(document.body); requestAnimationFrame(() => teleprompteur(ecran)); } }, 800);
 
 const $ = id => document.getElementById(id);
-{ const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); } };
-  THREE.DefaultLoadingManager.onProgress = (u, n, t) => { if (barre) barre.style.width = Math.round(n / t * 100) + "%"; };
+{ const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { window.__chargeReel = 1; if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); } };
+  THREE.DefaultLoadingManager.onProgress = (u, n, t) => { window.__chargeReel = Math.max(window.__chargeReel || 0, n / t); }; /* la barre de index.html suit cette valeur */
   THREE.DefaultLoadingManager.onLoad = fini; setTimeout(fini, 15000); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
