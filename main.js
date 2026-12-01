@@ -305,19 +305,23 @@ const boiteUV = (w, h, d, k = 1.6) => { const g = new THREE.BoxGeometry(w, h, d)
 const bloc = (w, h, d, x, y, z, mat = matTole, rx = 0) => { const b = new THREE.Mesh(boiteUV(w, h, d), mat); b.position.set(x, y, z); b.rotation.x = rx; cab.add(b); return b; };
 /* cabine panoramique : vitre frontale de 6,6 m sur 2,4 m, deux vitres latérales en biais, montants fins d'aluminium.
    Repères (œil en 0 ; 0,12 ; -0,5, regard baissé de 7°) : bas de vitre à 24° sous l'horizon, haut à 27° au-dessus. */
-const W2 = 3.3, HB = -2.05, HH = 1.4, ZF = -3.0, HV = HH - HB, YV = (HH + HB) / 2;
+/* 1er déc. 2026 : traverse haute descendue à la limite haute du regard par défaut (vitre visible inchangée en largeur) : la cabine encadre la vue au combat comme au menu */
+const W2 = 3.3, HB = -2.05, HH = 0.75, ZF = -3.0, HV = HH - HB, YV = (HH + HB) / 2;
 const matAlu = new THREE.MeshStandardMaterial({ color: 0x8d9195, metalness: 1, roughness: 0.34 });
 const matAnod = new THREE.MeshStandardMaterial({ color: 0x1d2024, metalness: 0.85, roughness: 0.42 });
-bloc(8.8, 0.5, 0.5, 0, HH + 0.25, ZF);                          /* traverse haute */
-bloc(8.8, 0.35, 6.2, 0, HH + 0.6, -0.2);                        /* toit */
+const hautCab = []; /* pièces hautes : basses en paysage (cadre visible), remontées de 0,65 m en portrait où le champ vertical est très grand */
+hautCab.push(bloc(8.8, 0.5, 0.5, 0, HH + 0.25, ZF));                          /* traverse haute */
+hautCab.push(bloc(6.7, 0.07, 0.1, 0, HH + 0.035, ZF + 0.26, matAlu));          /* filet d'aluminium sous la traverse : la cabine se lit au premier regard */
+for (let i = -4; i <= 4; i++) hautCab.push(bloc(0.05, 0.05, 0.04, i * 0.8, HH + 0.32, ZF + 0.27, matAlu)); /* têtes de rivets */
+hautCab.push(bloc(8.8, 0.35, 6.2, 0, HH + 0.6, -0.2));                        /* toit */
 bloc(8.8, 1.8, 0.4, 0, HB - 0.9, ZF - 0.05, matSombre);         /* allège */
 bloc(8.8, 0.3, 6.2, 0, -2.6, -0.2, matSombre);                  /* plancher */
 for (const sx of [-1, 1]) {
-  bloc(0.13, HV + 0.5, 0.2, sx * W2, YV, ZF, matAlu);           /* montant avant */
+  bloc(0.13, HV + 1.15, 0.2, sx * W2, YV + 0.325, ZF, matAlu);  /* montant avant (assez long pour la traverse remontée du portrait) */
   const dx = 0.9, dz = 1.7, L = Math.hypot(dx, dz), ang = -sx * Math.atan2(dz, dx), cx = sx * (W2 + dx / 2), cz = ZF + dz / 2;
   const bas = bloc(L + 0.1, 1.8, 0.3, cx + sx * 0.1, HB - 0.9, cz, matSombre); bas.rotation.y = ang;
-  const haut = bloc(L + 0.1, 0.5, 0.5, cx + sx * 0.1, HH + 0.25, cz); haut.rotation.y = ang;
-  bloc(0.13, HV + 0.5, 0.2, sx * (W2 + dx), YV, ZF + dz, matAlu);   /* montant arrière */
+  const haut = bloc(L + 0.1, 0.5, 0.5, cx + sx * 0.1, HH + 0.25, cz); haut.rotation.y = ang; hautCab.push(haut);
+  bloc(0.13, HV + 1.15, 0.2, sx * (W2 + dx), YV + 0.325, ZF + dz, matAlu);   /* montant arrière */
   bloc(0.3, 4.4, 4.6, sx * (W2 + dx + 0.15), -0.6, ZF + dz + 2.3);  /* flanc */
   cab.userData["lat" + sx] = { cx, cz, ang, L };
 }
@@ -370,6 +374,8 @@ const fis = document.createElement("canvas"); fis.width = 1024; fis.height = 512
 const tFis = new THREE.CanvasTexture(fis); tFis.colorSpace = THREE.SRGBColorSpace;
 const vitre = new THREE.Mesh(new THREE.PlaneGeometry(2 * W2, HV), new THREE.MeshBasicMaterial({ map: tFis, transparent: true, depthWrite: false }));
 vitre.position.set(0, YV, ZF - 0.02); cab.add(vitre);
+hautCab.forEach(o => o.userData.y0 = o.position.y);
+function hauteurCab(portrait) { const dy = portrait ? 0.65 : 0; hautCab.forEach(o => o.position.y = o.userData.y0 + dy); vitre.scale.y = (HV + dy) / HV; vitre.position.y = YV + dy / 2; }
 /* pense-bêtes collés dans les coins bas de la vitre */
 function postit(txt, x, y, rot, coul) {
   const c = toile(256, 256, (g, w, h) => { g.fillStyle = coul; g.fillRect(0, 0, w, h); g.strokeStyle = "#2b2a18"; g.lineWidth = 14; g.lineCap = "round"; g.beginPath();
@@ -1702,7 +1708,7 @@ function fin(gagne) {
 }
 
 /* ================= boucle ================= */
-function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; plieTdb(w / h < 1.25); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 42) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); placeTdb(); }
+function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; hauteurCab(w / h < 1.25); plieTdb(w / h < 1.25); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 42) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); placeTdb(); }
 new ResizeObserver(taille).observe(canvas);
 addEventListener("resize", taille); taille();
 let dern = performance.now(), acc = 0, gel = 0, ralenti = 0, rouge = 0;
