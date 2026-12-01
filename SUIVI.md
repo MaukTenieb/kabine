@@ -37,6 +37,7 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - À vérifier : le dé dessiné sur la borne et dans Puck (dé flottant dessiné sur canevas).
 
 ### Monde
+- En ligne : horizon fondu dans la brume ; la bande de terre sombre de la photo du ciel disparaît (audit externe, défaut de gravité 5).
 - À faire : façades variées à la place des immeubles en blocs répétés.
 - À faire : repères d'échelle autour du monstre de 55 m (voitures, lampadaires, arbres, foule).
 - À faire : peau du monstre lisible de près.
@@ -48,6 +49,8 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 | Lisibilité des signes | 4,5 → 5,5 → 7 /10 | trois juges externes à l'aveugle, 27 signes rendus à 18 et 36 px |
 | Premier contact | 6 à 8 s | bot, moteur accéléré, nuit 1 |
 | Victoire du bot à la nuit 1 | 27 s, robot protégé | bot qui tourne le robot et vise le cou ; dégâts subis neutralisés |
+| Réalisme du monde | 3,5 /10 | audit externe sur 6 captures (2 combats, 240, 120 et 70 m), avant correctifs |
+| Lisibilité de l'échelle | 4 /10 | même audit |
 | Fluidité sur appareil réel | inconnue | rendu de test logiciel à 2 images/s |
 
 ## Leçons de travail

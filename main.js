@@ -174,7 +174,13 @@ const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliP
   const dome = new THREE.Mesh(geo, mat); scene.add(dome); window.__ciel = mat;
   /* jour et crépuscule : panorama photographique (pellicule inversible), répété en miroir pour effacer la couture */
   loader.load(nuit ? "tex/ciel_nuit.jpg" : ["tex/ciel.jpg", "tex/ciel2.jpg", "tex/ciel3.jpg"][Math.floor(Math.random() * 3)], t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.repeat.set(3, 1.7); t.offset.set(0, -0.7);
-    dome.material = new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false, color: crepu ? 0xffffff : 0xd6dde2 });
+    /* 1er déc. 2026 (audit externe) : la photo porte sa propre bande de terre sombre sous l'horizon, visible entre les tours lointaines ; le bas du dôme se fond dans la couleur du brouillard */
+    t.updateMatrix(); const fogU = { value: new THREE.Color(0x8f7a6a) };
+    dome.material = new THREE.ShaderMaterial({ side: THREE.BackSide, fog: false, depthWrite: false,
+      uniforms: { map: { value: t }, uvT: { value: t.matrix }, col: { value: new THREE.Color(crepu ? 0xffffff : 0xd6dde2) }, fc: fogU },
+      vertexShader: "uniform mat3 uvT;varying vec2 vUv;varying float py;void main(){vUv=(uvT*vec3(uv,1.0)).xy;py=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+      fragmentShader: "uniform sampler2D map;uniform vec3 col;uniform vec3 fc;varying vec2 vUv;varying float py;void main(){vec4 tx=texture2D(map,vUv);vec3 c=tx.rgb*col;float k=smoothstep(0.015,0.09,py);gl_FragColor=vec4(mix(fc,c,k),1.0);\n#include <colorspace_fragment>\n}" });
+    dome.material.color = dome.material.uniforms.col.value; dome.userData.fogU = fogU;
     /* 1er déc. 2026 : le brouillard prend la couleur de l'horizon de la photo tirée (bande juste au-dessus de la ligne de terre),
        les tours lointaines se fondent dans le ciel au lieu de s'y découper en aplats gris ; la lumière ambiante suit à moitié */
     try { const im = t.image, W = 64, H = 256, cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, W, H);
@@ -182,7 +188,7 @@ const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliP
       let sol = Math.round(H * 0.83); for (let y = Math.round(H * 0.6); y < H - 2; y++) if (lum(y) > 3 * lum(y + 2) && lum(y) > 40) { sol = y; break; }
       let r = 0, v = 0, b = 0, n = 0; for (let y = Math.max(0, sol - Math.round(H * 0.06)); y < sol; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; r += d[i]; v += d[i + 1]; b += d[i + 2]; n++; }
       const c = new THREE.Color().setRGB(r / n / 255, v / n / 255, b / n / 255, THREE.SRGBColorSpace).multiply(dome.material.color).multiplyScalar(0.92);
-      scene.fog.color.copy(c); hemi.color.lerp(c, 0.5); window.__horizon = c.getHexString(); } catch (e) {} });
+      scene.fog.color.copy(c); dome.userData.fogU.value.copy(c); hemi.color.lerp(c, 0.5); window.__horizon = c.getHexString(); } catch (e) {} });
 }
 const ciel = window.__ciel;
 
