@@ -1815,6 +1815,15 @@ function fin(gagne) {
   if (choix === "partie") { if (gagne) nuitN++; else nuitN = 1; }
   $("menu").onclick = () => allumage();
   tenir($("re"), () => { corps.rotation.z = 0; corps.position.y = 0; demarrer(); });
+  /* 1er déc. 2026 (Mauk Tenieb) : en partie, la victoire enchaîne sur la nuit suivante — le bouton se remplit seul (6 s, 9 s s'il reste une amélioration à choisir),
+     tout appui sur le bilan relance le délai, choisir une amélioration lance aussitôt le monstre suivant ; le menu interrompt */
+  if (choix === "partie" && gagne) { const bt = $("re"), barre = bt.querySelector("i"), D = choisi ? 6000 : 9000; let t0 = performance.now(), fini = false, raf = 0;
+    const suite = () => { if (fini || mode !== "fin") return; fini = true; cancelAnimationFrame(raf); corps.rotation.z = 0; corps.position.y = 0; demarrer(); };
+    const pas = () => { if (fini || mode !== "fin") return; const k = Math.min(1, (performance.now() - t0) / D); barre.style.width = k * 100 + "%"; if (k >= 1) return suite(); raf = requestAnimationFrame(pas); };
+    raf = requestAnimationFrame(pas);
+    carte.addEventListener("pointerdown", e => { if (!bt.contains(e.target)) t0 = performance.now(); });
+    carte.querySelectorAll("[data-amel]").forEach(b => b.addEventListener("click", () => setTimeout(suite, 700)));
+    $("menu").onclick = () => { fini = true; cancelAnimationFrame(raf); allumage(); }; }
 }
 
 /* ================= boucle ================= */

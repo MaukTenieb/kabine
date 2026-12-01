@@ -63,6 +63,8 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne : monde de jour rendu à l'état du 07c1101 (rues, voitures, autobus, immeubles bas, peau sombre du monstre retirés) ; ordre de Mauk Tenieb : « les vues d'avant, pour le jour, étaient simples et belles ». Les tests à l'aveugle du matin (réalisme 15-0) mesuraient un détail sur image fixe ; le joueur juge la lisibilité en partie. Leçon : juger en partie jouée, au format du téléphone, pas sur capture isolée.
 - En ligne : la tête du robot s'incline, cabine comprise, pour garder le milieu du corps du monstre au milieu de la fenêtre. Parties jouées en portrait (390×844), corps-à-corps de 65 à 80 m : part visible du monstre — Drake, Salamandre, Wyverne, Givre 100 %, Griffon 99 %, Régénérant 89 % (tête qui dépasse en haut). Avant : Drake et Salamandre entièrement cachés derrière le pupitre dès 60 m.
 
+- En ligne (1er déc., 17 h 56) : en partie, la victoire enchaîne seule sur la nuit suivante — bilan, bouton qui se remplit en 6 s (9 s s'il reste une amélioration à choisir), choix d'amélioration qui lance aussitôt ; tout appui sur le bilan relance le délai ; le menu interrompt. Vérifié en partie : Régénérant abattu, Colosse 6 s après le bilan.
+
 ## Indicateurs
 
 Les notes /10 sont des avis d'un juge IA, sans valeur de mesure : même modèle que la session, informé des corrections aux audits 2 et 3, un seul passage, aucune référence étalonnée. Les seules mesures valables viennent du protocole ci-dessous.
