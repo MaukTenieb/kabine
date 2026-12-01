@@ -1131,7 +1131,8 @@ function majMissiles(dt) {
     const cible = new THREE.Vector3(); if (M.faible > 0) pointFaible.getWorldPosition(cible); else { corps.getWorldPosition(cible); cible.y += 38 * monstre.scale.x; }
     const vers = cible.clone().sub(u.m.position), d = vers.length(), vit = Math.min(120, 30 + u.t * 140);
     u.v.lerp(vers.normalize().multiplyScalar(vit), 1 - Math.exp(-(u.t > 0.35 ? 6 : 0.5) * dt)); u.m.position.addScaledVector(u.v, dt); u.m.lookAt(u.m.position.clone().add(u.v));
-    u.fum -= dt; if (u.fum <= 0 && u.t > 0.12) { u.fum = 0.022; const gris = u.t < 0.6 ? 0xd8d2c8 : 0x9c968c; const sp = new THREE.Sprite(fumee(gris)); sp.position.copy(u.m.position); sp.scale.setScalar(5.5); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 2.4, 0.8 + Math.random() * 1.4, (Math.random() - .5) * 2.4), t: 0, d: 4.5 + Math.random() * 1.5, vap: true, s0: 5.5, g: 2.4 + Math.random() * 1.2, o0: 0.9, rot: (Math.random() - .5) * 0.5 }; scene.add(sp); etins.push(sp); }
+    /* 1er déc. 2026 (Mauk Tenieb) : fumée des missiles allégée (bouffées plus petites, plus pâles, plus brèves) */
+    u.fum -= dt; if (u.fum <= 0 && u.t > 0.12) { u.fum = 0.022; const gris = u.t < 0.6 ? 0xd8d2c8 : 0x9c968c; const sp = new THREE.Sprite(fumee(gris)); sp.position.copy(u.m.position); sp.scale.setScalar(4.5); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 2.4, 0.8 + Math.random() * 1.4, (Math.random() - .5) * 2.4), t: 0, d: 3.4 + Math.random(), vap: true, s0: 4.5, g: 2 + Math.random() * 0.9, o0: 0.75, rot: (Math.random() - .5) * 0.5 }; scene.add(sp); etins.push(sp); }
     if (d < 9 * monstre.scale.x || u.t > 6 || M.etat === "mort") { scene.remove(u.m); vols.splice(i, 1); if (M.etat === "mort") continue;
       etincelles(u.m.position, 22); poussiere(u.m.position); Son.impact(); J.secousse += 0.5;
       const dg = M.faible > 0 ? 210 : 70; M.hp -= dg; if (M.faible > 0) { M.flinch = 1; gel = 0.05; }
