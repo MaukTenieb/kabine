@@ -93,8 +93,18 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 .pad button.tir{color:#ffb070;box-shadow:inset 0 0 0 1px rgba(255,176,112,.6),0 2px 8px rgba(0,0,0,.45)!important;position:relative;overflow:hidden}.pad button.tir .mini{position:absolute;right:4px;top:4px;width:15px;height:15px;color:#e08a6a}
 .pad button.tir::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:#e08a6a}.pad button.tir.tient::after{animation:tient .45s linear forwards}@keyframes tient{to{width:100%}}.pad button.tir.long{color:#ff8a6a}
 .pad button.vannes{color:#8fd3ea;box-shadow:inset 0 0 0 1px rgba(143,211,234,.5),0 2px 8px rgba(0,0,0,.45)!important}.pad.d{grid-template-columns:repeat(2,54px)!important}.pad.g{grid-template-columns:repeat(3,50px)!important}}
+/* 1er déc. 2026 : rouleau des monstres (tambour vertical, une carte de face) et dé rose de l'écosystème */
+.choix.rou{display:flex;gap:12px;align-items:center;grid-template-columns:none}.choix.rou .col{display:flex;flex-direction:column;gap:10px;flex:0 0 22%}
+.choix.rou .col .ennemi{aspect-ratio:16/11;display:grid;place-items:center}.choix.rou .col .ennemi svg{width:56%;height:auto;padding:0}
+.ennemi.de{background:radial-gradient(circle at 50% 60%,#2a1e18,#140e0a)}.ennemi .dimg{width:62%;height:auto;aspect-ratio:1;object-fit:contain;background:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6));transition:transform .06s}
+.rouleau{flex:1;position:relative;height:clamp(250px,46vh,420px);perspective:900px;overflow:hidden;touch-action:none;cursor:grab;outline:none;border-radius:8px;background:linear-gradient(#0d0a08,#1c1510 50%,#0d0a08);box-shadow:inset 0 0 0 2px #3a2f25,inset 0 18px 24px -12px #000,inset 0 -18px 24px -12px #000;-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.rouleau:active{cursor:grabbing}.rouleau img{pointer-events:none;-webkit-user-drag:none;user-select:none}.tambour{position:absolute;left:6%;right:6%;top:50%;transform-style:preserve-3d}
+.tambour .ennemi{position:absolute;left:0;right:0;top:0;margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform-origin:50% 50%}
+.tambour .ennemi{translate:0 -50%}.tambour .ennemi.face{border-color:#ffa726;box-shadow:0 0 0 1px rgba(255,167,38,.4),0 8px 24px rgba(0,0,0,.6)}
+.rouleau::before,.rouleau::after{content:"";position:absolute;left:0;right:0;height:2px;z-index:2;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,167,38,.55),transparent)}.rouleau::before{top:calc(50% - var(--hc,0px) / 2 - 6px)}.rouleau::after{bottom:calc(50% - var(--hc,0px) / 2 - 6px)}
+@media (max-width:640px){.choix.rou .col{flex-basis:26%}.rouleau{height:clamp(220px,40vh,320px)}}
 </style>
-</head>
+<script src="../insertkoin/de.js" defer></script></head>
 <body>
 <div class="jeu">
  <div class="pad g" aria-label="Déplacements"><button data-k="q" aria-label="Esquive à gauche"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M10 7l-5 5 5 5"/></svg></button><button data-k="w" aria-label="Marcher"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M6 11l6-6 6 6"/></svg></button><button data-k="d" aria-label="Esquive à droite"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M14 7l5 5-5 5"/></svg></button><button data-k="s" class="large" aria-label="Recul"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></svg></button></div>
