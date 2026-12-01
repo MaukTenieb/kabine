@@ -82,7 +82,7 @@ document.documentElement.lang = LANG; traduire(document.body);
 setInterval(() => { const l = lireLang(); if (l !== LANG) { LANG = l; document.documentElement.lang = LANG; traduire(document.body); requestAnimationFrame(() => teleprompteur(ecran)); } }, 800);
 
 const $ = id => document.getElementById(id);
-{ const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { window.__chargeReel = 1; if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); } };
+{ const barre = document.querySelector("#charge i"), fini = () => { const c = $("charge"); if (c && !c.hidden) { window.__chargeReel = 1; if (barre) barre.style.width = "100%"; setTimeout(() => { c.classList.add("parti"); setTimeout(() => c.hidden = true, 700); }, 250); setTimeout(function suite() { const t = PEAUX_DIFF.find(x => !x.userData.ok); if (t) { charger(t); setTimeout(suite, 400); } }, 1500); } };
   THREE.DefaultLoadingManager.onProgress = (u, n, t) => { window.__chargeReel = Math.max(window.__chargeReel || 0, n / t); }; /* la barre de index.html suit cette valeur */
   THREE.DefaultLoadingManager.onLoad = fini; setTimeout(fini, 15000); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -161,8 +161,12 @@ const repliPeau = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#3a3d32"; 
 const repliFacade = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#4a4d50"; g.fillRect(0, 0, w, h); for (let y = 8; y < h; y += 32) for (let x = 8; x < w; x += 32) { g.fillStyle = Math.random() < (nuit ? .25 : .05) ? "#e9c46a" : "#1d2228"; g.fillRect(x, y, 16, 18); } });
 const repliSol = () => toile(256, 256, (g, w, h) => { g.fillStyle = "#26292c"; g.fillRect(0, 0, w, h); for (let i = 0; i < 2000; i++) { g.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
 const nrm = (n, r) => { const t = loader.load(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(r, r); return t; };
-const tF = n => tex(n, [2, 2], repliPeau), PEAUX = { hydre: tF("peau_hydre"), griffon: tF("peau_griffon"), orang: tF("peau_orang"), wyverne: tF("peau_wyverne"), drake: tF("peau_drake"), squelette: tF("peau_os"), brasier: tF("peau_lave"), pustule: tF("peau_pustule"), regenere: tF("peau_puslave"), salamandre: tF("peau_elec"), givre: tF("peau_givre") };
-const tPeauAmph = tex("peau_amphibie", [2, 2], repliPeau), tPeauCol = tex("peau_colosse", [2, 2], repliPeau), tPeauVol = tex("peau_volant", [2, 2], repliPeau), tPeauColo = tex("peau_colonie", [2, 2], repliPeau);
+/* 1er déc. 2026 : peaux de monstres à chargement différé — motif de secours tout de suite, image au choix du monstre, puis en arrière-plan après l'écran d'attente ; l'écran d'attente gagne plus de 6 Mo */
+const chargeurDiff = new THREE.ImageLoader(new THREE.LoadingManager()), PEAUX_DIFF = [];
+function texDiff(nom, rep, repli) { const t = new THREE.Texture(repli()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; t.userData.diff = nom; PEAUX_DIFF.push(t); return t; }
+function charger(t) { if (!t || !t.userData || !t.userData.diff || t.userData.ok) return; t.userData.ok = 1; chargeurDiff.load(`tex/${t.userData.diff}.jpg`, im => { t.image = im; t.needsUpdate = true; }, undefined, () => {}); }
+const tF = n => texDiff(n, [2, 2], repliPeau), PEAUX = { hydre: tF("peau_hydre"), griffon: tF("peau_griffon"), orang: tF("peau_orang"), wyverne: tF("peau_wyverne"), drake: tF("peau_drake"), squelette: tF("peau_os"), brasier: tF("peau_lave"), pustule: tF("peau_pustule"), regenere: tF("peau_puslave"), salamandre: tF("peau_elec"), givre: tF("peau_givre") };
+const tPeauAmph = texDiff("peau_amphibie", [2, 2], repliPeau), tPeauCol = texDiff("peau_colosse", [2, 2], repliPeau), tPeauVol = texDiff("peau_volant", [2, 2], repliPeau), tPeauColo = texDiff("peau_colonie", [2, 2], repliPeau);
 const tTole = tex("tole", [1, 1], repliTole), tPeau = tex("peau", [2, 2], repliPeau), tFacade = tex("facades", [1, 1], repliFacade), tSol = tex("sol", [60, 60], repliSol);
 
 /* ================= ciel ================= */
@@ -969,7 +973,7 @@ function modeleSculpte(f) { cachesM.forEach(o => o.visible = true); cachesM = []
   corps.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.modele && o !== pointFaible && o.visible && !o.isSprite && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.visible = false; cachesM.push(o); } }); }
 Object.keys(MODELES).forEach(id => chargeModele(id).catch(() => {}));
 const LUEURS = {};
-function appliqueForme(f, type) {
+function appliqueForme(f, type) { charger(PEAUX[f]); charger(type === "amphibie" ? tPeauAmph : type === "colosse" ? tPeauCol : type === "volant" ? tPeauVol : type === "colonie" ? tPeauColo : null);
   matPeau.emissive.setHex(0); matPeau.emissiveMap = null; matPeau.emissiveIntensity = 1;
   squeletteActif(f === "squelette");
   const amph = type === "amphibie", volant = type === "volant", colosse = type === "colosse";
@@ -1001,7 +1005,7 @@ function nouveau() {
   monstre.scale.setScalar(colosse ? 1.6 : type === "colonie" ? 0.75 : 1); monstre.position.y = 0; matPeau.color.setHex(colosse ? 0x9fa8b0 : volant ? 0xb8a490 : type === "amphibie" ? 0x7f9c84 : type === "colonie" ? 0xc4ab78 : 0x9c988a);
   /* amphibie, d'après les planches : peau mouillée photographiée, luisante ; crête d'épines courtes au lieu des plaques ; tête plus large et plus plate */
   const amph = type === "amphibie"; matPeau.roughness = amph ? 0.3 : 0.8; matPeau.envMapIntensity = amph ? 0.9 : 0.45; matPeau.color.multiplyScalar(amph ? 0.85 : 0.72);
-  matPeau.map = amph ? tPeauAmph : colosse ? tPeauCol : volant ? tPeauVol : type === "colonie" ? tPeauColo : tPeau; matPeau.needsUpdate = true; if (amph) matPeau.color.setHex(0xd8dccc);
+  matPeau.map = amph ? tPeauAmph : colosse ? tPeauCol : volant ? tPeauVol : type === "colonie" ? tPeauColo : tPeau; charger(matPeau.map); matPeau.needsUpdate = true; if (amph) matPeau.color.setHex(0xd8dccc);
   const epinesDos = type === "lutteur" || amph; plaques.forEach((c, i) => { c.visible = !epinesDos; }); epines.forEach(e => { e.visible = epinesDos; e.scale.setScalar(amph ? 0.45 : 1); }); tetM.scale.set(amph ? 1.3 : 1, amph ? 0.72 : 1, 1);
   const forme = choixForme && FORMES.find(e => e[0] === choixForme)[2] === type ? choixForme : choix === "partie" || choix === "aleatoire" ? (() => { const alt = FORMES.filter(e => e[2] === type).map(e => e[0]); return alt.length && Math.random() < 0.6 ? alt[Math.floor(Math.random() * alt.length)] : type; })() : type;
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
