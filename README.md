@@ -50,3 +50,7 @@ Local run: any static server at the repository root, then open `index.html`.
 The code is free to reuse. Trademarks, characters, names and lore stay reserved.
 
 © Korhogo™ & KorhoBot™.
+
+## Pictograms / Pictogrammes
+
+Silhouettes from [Game-icons.net](https://game-icons.net) by Lorc, Delapouite, Skoll, Sbed, Carl Olsen and Felbrigg, under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Source: `pictos.js`.

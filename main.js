@@ -6,6 +6,11 @@ import { OutputPass } from "./jsm/postprocessing/OutputPass.js";
 import { EXRLoader } from "./jsm/loaders/EXRLoader.js";
 import { GTAOPass } from "./jsm/postprocessing/GTAOPass.js";
 import { ShaderPass } from "./jsm/postprocessing/ShaderPass.js";
+import { PICG, PICG_ROT } from "./pictos.js";
+/* pictogrammes pleins (Game-icons.net, CC BY 3.0) : un seul dessin pour le pupitre, le bandeau, la vitre, le menu et les boutons */
+const gRot = k => PICG_ROT[k] ? ` transform="rotate(${PICG_ROT[k]} 256 256)"` : "";
+const gSvg = (k, c = "currentColor", taille = "") => `<svg viewBox="0 0 512 512" fill="${c}"${taille} aria-hidden="true"><path d="${PICG[k]}"${gRot(k)}/></svg>`;
+const P2D = {};
 /* ================= langue : français / anglais ================= 
    le jeu écrit en français ; à l'affichage, un dictionnaire remplace chaque phrase connue (DOM, étiquettes, écran avionique) */
 const EN = {
@@ -663,10 +668,12 @@ const lueurTorches = new THREE.DirectionalLight(0xff8a3c, nuit ? 1.1 : crepu ? 0
     if (glyphe.complete && glyphe.naturalWidth) { const k = Math.min((w - 40) / glyphe.naturalWidth, (h - 44) / glyphe.naturalHeight); g.drawImage(glyphe, (w - glyphe.naturalWidth * k) / 2, (h - glyphe.naturalHeight * k) / 2, glyphe.naturalWidth * k, glyphe.naturalHeight * k); }
     for (let n = 0; n < 14; n++) { const x = Math.random() * w, y = Math.random() * h, r = 1 + Math.random() * 3.5; g.fillStyle = Math.random() < .5 ? "#2a1810" : "#c9b48a"; g.beginPath(); g.ellipse(x, y, r, r * 0.7, Math.random() * 3, 0, 7); g.fill(); } tp.needsUpdate = true; };
   peint(); glyphe.onload = () => { peint(); PETROLE.kAff = -1; };
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.232), new THREE.MeshStandardMaterial({ map: tp, roughness: 0.3, metalness: 0.15 })); plaque.position.set(-2.95, HB + 0.6, ZF + 0.035); plaque.rotation.z = 0.04; cab.add(plaque);
+  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.232), new THREE.MeshStandardMaterial({ map: tp, roughness: 0.3, metalness: 0.15 })); plaque.position.set(-2.95, -0.4, ZF + 0.035); plaque.rotation.z = 0.04; cab.add(plaque); PETROLE.plaque = plaque;
   const mc = document.createElement("canvas"); mc.width = mc.height = 128; PETROLE.mc = mc; PETROLE.mt = new THREE.CanvasTexture(mc); PETROLE.mt.colorSpace = THREE.SRGBColorSpace;
-  const mano = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: PETROLE.mt, roughness: 0.3 })); mano.position.set(2.95, HB + 0.6, ZF + 0.035); cab.add(mano);
-  const bague = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.01, 8, 32), new THREE.MeshStandardMaterial({ color: 0x9a7a4a, metalness: 0.8, roughness: 0.3 })); bague.position.copy(mano.position); cab.add(bague); }
+  const mano = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: PETROLE.mt, roughness: 0.3 })); mano.position.set(2.95, -0.4, ZF + 0.035); cab.add(mano); PETROLE.mano = mano;
+  const bague = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.01, 8, 32), new THREE.MeshStandardMaterial({ color: 0x9a7a4a, metalness: 0.8, roughness: 0.3 })); bague.position.copy(mano.position); cab.add(bague); PETROLE.bague = bague; }
+/* 1er déc. 2026 : plaque Kerema et manomètre K replacés à leur hauteur d'origine (12° sous l'horizon) ; leur écart suit la largeur visible, ils restent dans le champ sur tout format (la vitre descendue les avait sortis du cadre) */
+function placeKerema(asp) { if (!PETROLE.plaque) return; const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * asp), x = Math.min(2.95, 0.8 * 2.5 * Math.tan(hf)), y = asp < 1 ? -0.75 : -0.4; PETROLE.plaque.position.set(-x, y, ZF + 0.035); PETROLE.mano.position.set(x, y, ZF + 0.035); PETROLE.bague.position.copy(PETROLE.mano.position); }
 function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k; g.fillStyle = "#ece3c8"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = "#2a2018"; g.lineWidth = 2;
   for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5; g.beginPath(); g.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); g.lineTo(64 + Math.cos(a) * (i % 5 ? 44 : 38), 64 + Math.sin(a) * (i % 5 ? 44 : 38)); g.stroke(); }
   g.strokeStyle = "#c9302a"; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 47, Math.PI * 0.75 + 0.8 * Math.PI * 1.5, Math.PI * 2.25); g.stroke();
@@ -983,7 +990,7 @@ const SIGNES = [[/trop loin/, "avance", "b"], [/^QG/, "radio", "b"], [/cou à d�
   [/En l'air/, "air", "b"], [/Chute/, "chute", "r"], [/relevé/, "releve", "b"], [/Surchauffe/, "vapeur", "r"], [/Brûlure/, "surchauffe", "r"], [/[Pp]us|gorge s'allume en vert/, "pus", "r"], [/[Gg]ivre|gèle/, "givre", "r"], [/Décharge|Arcs/, "elec", "r"], [/rougeoie/, "feu", "r"],
   [/Laser|faisceau/, "laser", "b"], [/Vapeur|Vannes/, "vapeur", "b"], [/[Rr]ecule|Recul/, "recule", "r"], [/pas de côté|bouillonne/, "esquive", "r"], [/[Cc]harge|bondir|ramasse|pique|se dresse/, "esquive", "r"], [/Impact :|gueule claque|Coup de queue|serres|Retombée/, "choc", "r"], [/Impact sur le corps|biais|glisse|frôle|côté|vide|manque|s'éteint|retombe/, "corps", "b"]];
 const COUL_S = { r: "#ff4636", a: "#ffa726", b: "#e9edf0" }, signesH = [];
-const svgP = (k, c = "currentColor", w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
+const svgP = (k, c = "currentColor", w = 2) => PICG[k] ? gSvg(k, c) : `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
 /* 1er déc. 2026 : sur la vitre, seulement le geste à faire tout de suite (esquive, recul, poing, vannes) et l'ouverture du cou ; tout le reste s'affiche au pupitre */
 const VITRE_S = new Set(["esquive", "recule", "poing", "vapeur", "cou"]);
 function signe(t) { const e = SIGNES.find(([re]) => re.test(t)); if (!e) return; const [, k, c] = e;
@@ -1207,8 +1214,8 @@ function majMissiles(dt) {
 }
 function majLaser(dt) {
   if (J.epee > 0) { J.epee -= dt; if (J.epee <= 0) { J.epee = 0; ticket("Lame repliée."); } }
-  if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="tir"]')?.classList.remove("vide"); } }
-  if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="tir"]')?.classList.add("vide"); } }
+  if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="laser"]')?.classList.remove("vide"); } }
+  if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="laser"]')?.classList.add("vide"); } }
   if (J.laserR > 0) { J.laserR -= dt; if (!J.laserTouche) J.laserTouche = testeLaser(J.laserR <= 0); }
   if (J.laserR > 0) laserApres = 0.35; else if (laserApres > 0) laserApres -= dt;
   const on = J.laserR > 0 || laserApres > 0; rayon.visible = on;
@@ -1539,7 +1546,7 @@ function picto(x, y, f, coul = AV.g) { tg.save(); tg.translate(x, y); tg.strokeS
 const P_FEU = () => { tg.moveTo(0, -13); tg.bezierCurveTo(11, -3, 9, 6, 0, 12); tg.bezierCurveTo(-9, 6, -11, -3, 0, -13); tg.stroke(); };
 const P_EAU = () => { tg.moveTo(0, -13); tg.quadraticCurveTo(10, 2, 0, 12); tg.quadraticCurveTo(-10, 2, 0, -13); tg.stroke(); };
 const P_LASER = () => { tg.arc(-9, 0, 5, 0, 7); tg.moveTo(-4, 0); tg.lineTo(14, 0); tg.moveTo(9, -5); tg.lineTo(14, 0); tg.lineTo(9, 5); tg.stroke(); };
-function pic(k, x, y, t, coul, lw = 5) { tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 24, t / 24); tg.strokeStyle = coul; tg.lineWidth = lw * 24 / t; tg.lineCap = tg.lineJoin = "round"; tg.stroke(new Path2D(PIC[k])); tg.restore(); }
+function pic(k, x, y, t, coul, lw = 5) { if (PICG[k]) { const p = P2D[k] || (P2D[k] = new Path2D(PICG[k])); tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 512, t / 512); if (PICG_ROT[k]) { tg.translate(256, 256); tg.rotate(PICG_ROT[k] * Math.PI / 180); tg.translate(-256, -256); } tg.fillStyle = coul; tg.fill(p); tg.restore(); return; } tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 24, t / 24); tg.strokeStyle = coul; tg.lineWidth = lw * 24 / t; tg.lineCap = tg.lineJoin = "round"; tg.stroke(new Path2D(PIC[k])); tg.restore(); }
 try { document.fonts.load("28px 'B612'"); document.fonts.load("28px 'B612 Mono'"); } catch (e) {}
 function dessineTdb() {
   tg.setTransform(TDB_K, 0, 0, TDB_K, 0, 0);
@@ -1616,7 +1623,7 @@ function dessineTdb() {
 }
 const hud = $("hud");
 function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.laserC <= 0;
-  const pi = k => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
+  const pi = k => PICG[k] ? gSvg(k, "currentColor", ' width="1.3em" height="1.3em"') : `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
   const jg = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`, pts = (n, max) => `<b class="pt">${"<i></i>".repeat(Math.max(0, n))}${"<i class=v></i>".repeat(Math.max(0, max - n))}</b>`;
   hud.innerHTML = (J.ch > 75 ? `<span class="${J.ch > 90 ? "r" : "a"}">${pi("surchauffe")}${jg(J.ch / 100, J.ch > 90 ? "#ff4636" : "#ffa726")}</span>` : "")
     + `<span class="${pret ? "" : "e"}">${pi("laser")}${pret ? "" : jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`
@@ -1652,9 +1659,10 @@ function tirerLore() { const o = OFFSPRING.slice().sort(() => Math.random() - 0.
 tirerLore();
 /* 1er déc. 2026 (Mauk Tenieb) : dé commun à tous les jeux de l'écosystème — le dé rose translucide de la borne d'Insert Koin, ses trois vues pour le lancer, ses faces dessinées (de.js) */
 const DE_PH = ["../insertkoin/de-a.webp", "../insertkoin/de-b.webp", "../insertkoin/de-c.webp"];
-function lancerDe(bt, fin) { const im = bt.querySelector(".dimg"); if (!im || matchMedia("(prefers-reduced-motion:reduce)").matches) return fin(); let n = 0; const N = 9;
-  const iv = setInterval(() => { n++; im.src = DE_PH[n % 3]; im.style.transform = `rotate(${Math.round((Math.random() - .5) * 140)}deg) scale(${0.85 + Math.random() * 0.25})`; Son.ton(1700 + Math.random() * 1500, 0.025, "square", 0.04, 0);
-    if (n >= N) { clearInterval(iv); im.style.transform = ""; if (window.IKDe) { const f = Math.floor(Math.random() * 6); im.src = IKDe.url(f); } setTimeout(fin, 380); } }, 70); }
+function lancerDe(bt, fin) { const im = bt.querySelector(".dimg"); if (!im || matchMedia("(prefers-reduced-motion:reduce)").matches) return fin();
+  bt.classList.remove("roule"); void bt.offsetWidth; bt.classList.add("roule"); const t0 = performance.now(); let k = 0;
+  [0, 155, 270, 395, 490].forEach((t, i) => setTimeout(() => Son.ton(900 + Math.random() * 500, 0.035, "square", i ? 0.05 / i : 0.07, -200), t));
+  const iv = setInterval(() => { const t = performance.now() - t0; if (t < 600) im.src = DE_PH[++k % 3]; else { clearInterval(iv); im.src = DE_PH[Math.floor(Math.random() * 3)]; setTimeout(fin, 420); } }, 90); }
 /* 1er déc. 2026 (Mauk Tenieb) : choix du monstre sur un rouleau — tambour vertical à faire glisser, une seule carte de face, comme la roue d'un jeu physique */
 let rouIdx = 0;
 function montRouleau() { const rou = carte.querySelector(".rouleau"); if (!rou) return; const tb = rou.querySelector(".tambour"), cs = [...tb.children], N = cs.length, A = 360 / N;
@@ -1713,15 +1721,15 @@ function fin(gagne) {
   sauver();
   const offres = Object.keys(AMEL).filter(k => prog.amel[k] < 3 && prog.victoires >= (AMEL_TARD[k] || 0)).sort(() => Math.random() - 0.5).slice(0, 3);
   const pictoA = k => ({ poing: '<rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/>', blindage: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', refroid: `<path d="${PIC.givre}"/>`, missiles: `<path d="${PIC.missile}"/>`, laser: `<path d="${PIC.laser}"/>`, lame: `<path d="${PIC.lame}"/>`, pilon: '<path d="M8 2h6v9l5 3v3H8zM4 21h16M3 18l2 1M21 18l-2 1"/>' })[k];
-  const ic = (d, c = "#ffe3a0", t = 22) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
-    P_ROBOT = '<rect x="8" y="3" width="8" height="6" rx="1"/><path d="M6 9h12v7H6zM9 16v5M15 16v5"/>', P_CROIX = '<path d="M5 5l14 14M19 5L5 19"/>', P_DEBOUT = '<path d="M12 3v18M7 8l5-5 5 5"/>',
-    P_TEMPS = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', P_STRUCT = '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', P_ETOILE = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  const ic = (d, c = "#ffe3a0", t = 22) => PICG[d] ? gSvg(d, c, ` width="${t}" height="${t}"`) : `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
+    P_ROBOT = "robot", P_CROIX = "abattu", P_DEBOUT = '<path d="M12 3v18M7 8l5-5 5 5"/>',
+    P_TEMPS = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', P_STRUCT = "garde", P_ETOILE = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     P_REJOUER = '<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/>', P_LUNE = '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', P_MENU = '<path d="M4 6h16M4 12h16M4 18h16"/>', P_COUPE = '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8"/>',
     stat = (p, v) => `<span class="st">${ic(p, "#ffa726", 18)}${v}</span>`, mmss = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
   const jgF = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`;
   carte.innerHTML = `<div class="bilan" aria-label="${nomE}">${gagne ? ic(P_CROIX, "#ffa726", 44) : ic(P_ROBOT, "#c9302a", 44)}<h1>${nomE}</h1><img class="vign" src="${VARIANTES[M.forme] ? `img/c/${M.forme}-0.jpg` : `img/${M.forme || M.type}.jpg`}" alt="">${gagne ? "" : ic(P_DEBOUT, "#c9302a", 30)}</div><p class="stats">${stat(P_TEMPS, jgF(sec / 600, "#ffa726"))}${gagne ? stat(P_STRUCT, jgF(J.structure / 100, "#ffe3a0")) : ""}${etoiles(score, nuitN)}</p>`
     + (gagne && prog.victoires === 3 ? `<p class="stats">${stat(P_STRUCT, kc("G"))}</p>` : "")
-    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}" aria-label="${AMEL[k][0]} ${prog.amel[k] + 1}/3"><svg viewBox="0 0 24 24" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><b class="pt niv">${"<i></i>".repeat(prog.amel[k] + 1)}${"<i class=v></i>".repeat(2 - prog.amel[k])}</b></button>`).join("")}</div>` : "")
+    + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}" aria-label="${AMEL[k][0]} ${prog.amel[k] + 1}/3">${svgP({ poing: "poing", blindage: "garde", refroid: "givre", missiles: "missile", laser: "laser", lame: "lame", pilon: "pilon" }[k], "#ffa726")}<b class="pt niv">${"<i></i>".repeat(prog.amel[k] + 1)}${"<i class=v></i>".repeat(2 - prog.amel[k])}</b></button>`).join("")}</div>` : "")
     + (entre ? `<div class="row"><button id="inscrire" aria-label="Hall of Fame">${ic(P_COUPE)}<b class="pt">${"<i></i>".repeat(10 - rang)}</b></button></div>` : "")
     + `<button class="tenir" id="re" aria-label="${choix === "partie" && gagne ? "+1" : "↻"}"><i></i>${choix === "partie" && gagne ? ic(P_LUNE, "#ffe3a0", 26) + `<b class="pt">${"<i></i>".repeat(Math.min(nuitN + 1, 12))}</b>` : ic(P_REJOUER, "#ffe3a0", 26)}</button><div class="row"><button id="menu" aria-label="☰">${ic(P_MENU)}</button></div>`;
   let choisi = !(gagne && offres.length);
@@ -1733,7 +1741,7 @@ function fin(gagne) {
 }
 
 /* ================= boucle ================= */
-function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; hauteurCab(w / h < 1.25); plieTdb(w / h < 1.25); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 42) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); placeTdb(); }
+function taille() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; hauteurCab(w / h < 1.25); placeKerema(w / h); plieTdb(w / h < 1.25); renderer.setSize(w, h, false); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w / h < 1.25 ? Math.min(100, 2 * Math.atan(Math.tan((w / h < 0.9 ? 38 : 42) * Math.PI / 180) / (w / h)) * 180 / Math.PI) : 70; camera.updateProjectionMatrix(); placeTdb(); }
 new ResizeObserver(taille).observe(canvas);
 addEventListener("resize", taille); taille();
 let dern = performance.now(), acc = 0, gel = 0, ralenti = 0, rouge = 0;
