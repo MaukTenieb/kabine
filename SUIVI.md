@@ -55,6 +55,7 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne (1er déc.) : cadrans du pupitre aux traits épaissis (compas, horizon, horloge, jauges). Test 4 à l'aveugle : 54 votes contre 0 ; l'écart sur les cadrans reste faible selon les juges.
 - En ligne (1er déc.) : pupitre net — dessiné en 2D à la définition native de l'écran et posé sur la dalle 3D (homographie CSS) ; il ignore la baisse automatique de définition de la scène et supprime l'envoi de texture de 55 ms.
 - À faire : manomètre net de la même façon.
+- En ligne (1er déc.) : porte-clé en vrai pendule (gravité, inertie, frottement) soumis aux accélérations réelles de la cabine — pas, virages, saut (il flotte en vol, retombe à la réception), chute et roulis ; chaque choc le lance dans le sens du coup, proportionnellement ; butées vitre et plafond. Mesures : choc de 3 → 38°, amorti en 3 à 4 battements ; chute → pend à 69° avec la cabine.
 - En ligne (1er déc.) : pupitre en portrait sur deux rangées, sept zones sans exception (horizon, horloge, calendrier et météo rétablis), dalle élargie à toute la largeur, au-dessus des boutons ; bandeau des armes calé par calcul sur le bord haut de la dalle ; sismographe, calendrier et signes anciens plus contrastés.
 
 ## Indicateurs

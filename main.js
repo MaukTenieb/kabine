@@ -768,10 +768,26 @@ function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k, c
   const a = Math.PI * 0.75 + v * Math.PI * 1.5; g.strokeStyle = "#0d0b09"; g.lineWidth = 9; g.beginPath(); g.moveTo(c - Math.cos(a) * 18, c - Math.sin(a) * 18); g.lineTo(c + Math.cos(a) * 100, c + Math.sin(a) * 100); g.stroke();
   g.fillStyle = "#0d0b09"; g.beginPath(); g.arc(c, c, 14, 0, 7); g.fill(); g.fillStyle = "#9a7a4a"; g.beginPath(); g.arc(c, c, 6, 0, 7); g.fill(); PETROLE.mt.needsUpdate = true; }
 let pompeT = 1;
-function majPetrole(dt, t) { const P = PETROLE.pend; if (P && dt > 0) { const c = J.cap || 0, pos = robot.position; if (P.c0 === null) { P.c0 = c; P.p0 = pos.clone(); }
-    const dc = Math.atan2(Math.sin(c - P.c0), Math.cos(c - P.c0)) / dt, vit = pos.distanceTo(P.p0) / dt; P.c0 = c; P.p0.copy(pos);
-    P.v += (-14 * P.a - 1.4 * P.v - dc * 2.2 + Math.sin(t * 2.9) * Math.min(vit, 20) * 0.02 + (J.secousse || 0) * (Math.random() - 0.5) * 0.6) * dt; P.a = clamp(P.a + P.v * dt, -0.7, 0.7);
-    P.vb += (-12 * P.b - 1.6 * P.vb + Math.cos(t * 2.9) * Math.min(vit, 20) * 0.015) * dt; P.b = clamp(P.b + P.vb * dt, -0.5, 0.5); P.g.rotation.set(P.b, 0, P.a); } for (const c of PETROLE.chevalets) { const a = Math.sin(t * c.v + c.ph) * 0.3; c.fl.rotation.z = a; c.tige.position.y = 3.6 + a * 8; }
+/* 1er déc. 2026 (Mauk Tenieb) : le porte-clé est un vrai pendule — masse au bout d'une chaînette, gravité, inertie, frottement ; il subit chaque accélération réelle
+   de la cabine (pas, virages, impulsion et réception du saut, chute et roulis), reçoit les chocs dans le sens du coup, bute contre la vitre */
+const _pM = new THREE.Matrix4(), _pQ = new THREE.Quaternion(), _pQi = new THREE.Quaternion(), _pV = new THREE.Vector3(), _pD = new THREE.Vector3(), _pB = new THREE.Vector3(), _pS = new THREE.Vector3(), _bas = new THREE.Vector3(0, -1, 0);
+function penduleCle(dt) { const P = PETROLE.pend; if (!P || !(dt > 0)) return;
+  tete.updateWorldMatrix(true, false); _pM.multiplyMatrices(tete.matrixWorld, cab.matrix); _pM.decompose(_pB, _pQ, _pS); _pQi.copy(_pQ).invert();
+  const sc = _pS.x, piv = _pV.set(P.g.position.x, P.g.position.y, P.g.position.z).applyMatrix4(_pM).clone(), L = (0.37 - P.cle.position.y) * sc, g = 9.81 * sc;
+  if (!P.x || P.piv.distanceTo(piv) > 4 * sc) { P.x = piv.clone().addScaledVector(_bas, L); P.xp = P.x.clone(); P.piv = piv.clone(); P.sh = J.secousse || 0; }
+  /* choc : impulsion proportionnelle à la hausse de la secousse, dirigée du monstre vers le robot, un peu vers le haut */
+  const ds = (J.secousse || 0) - P.sh; P.sh = J.secousse || 0;
+  if (ds > 0.2 && M) { const d = _pD.set(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z); if (d.lengthSq() < 1e-6) d.set(Math.random() - .5, 0, Math.random() - .5); d.normalize();
+    d.x += (Math.random() - .5) * 0.8; d.z += (Math.random() - .5) * 0.8; d.y = 0.35; d.normalize().multiplyScalar(Math.min(2.6, (ds - 0.1) * 0.6) * sc); P.xp.addScaledVector(d, -Math.min(dt, 0.05)); }
+  const n = Math.min(12, Math.ceil(dt / 0.008)), h = dt / n, amort = Math.exp(-0.7 * h), p0 = P.piv.clone();
+  for (let k = 1; k <= n; k++) { const pv = p0.clone().lerp(piv, k / n), v = _pD.copy(P.x).sub(P.xp).multiplyScalar(amort); P.xp.copy(P.x); P.x.add(v); P.x.y -= g * h * h;
+    /* chaînette tendue ; butée contre la vitre (vers l'avant) et contre le plafond */
+    const loc = _pB.copy(P.x).sub(pv).applyQuaternion(_pQi).normalize();
+    if (loc.z < -0.6) loc.z = -0.6; if (loc.y > -0.25) loc.y = -0.25; loc.normalize();
+    P.x.copy(loc).applyQuaternion(_pQ).multiplyScalar(L).add(pv); }
+  P.piv.copy(piv);
+  P.g.quaternion.setFromUnitVectors(_bas, _pB.copy(P.x).sub(piv).applyQuaternion(_pQi).normalize()); }
+function majPetrole(dt, t) { penduleCle(dt); for (const c of PETROLE.chevalets) { const a = Math.sin(t * c.v + c.ph) * 0.3; c.fl.rotation.z = a; c.tige.position.y = 3.6 + a * 8; }
   lueurTorches.intensity = lueurT0 * (0.88 + 0.12 * Math.sin(t * 5.3) * Math.sin(t * 2.2));
   for (const f of PETROLE.torches) { const k = 0.75 + 0.25 * Math.sin(t * 7 + f.ph) * Math.sin(t * 3.1 + f.ph * 2); f.f.scale.set(24 + 6 * k, 40 + 14 * k, 1); f.f.material.opacity = 0.65 + 0.35 * k; }
   if (J && mode === "combat") { PETROLE.k = Math.min(1, Math.max(0, PETROLE.k + (J.frappeT > 0 ? dt * 0.9 : 0) + (J.laserC > 0 ? dt * 0.6 : 0) - dt * 0.04)); pompeT -= dt; if (pompeT <= 0) { pompeT = 1.6 + Math.random() * 0.3; Son.pompe(); } }
@@ -1929,4 +1945,4 @@ requestAnimationFrame(boucle);
 window.__ikBoom = () => { mode = "interrompu"; try { document.exitPointerLock?.(); Son.ctx?.suspend(); } catch (e) {}
   const R = /github\.io$/.test(location.hostname) ? "https://mauktenieb.github.io/insertkoin/" : "../insertkoin/";
   location.href = R + (lireLang() === "fr" ? "fr.html" : ""); };
-window.__cabine = { ticket, surfaceMonstre, plaieVisee, get plaies() { return plaies.length; }, get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
+window.__cabine = { PETROLE, ticket, surfaceMonstre, plaieVisee, get plaies() { return plaies.length; }, get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
