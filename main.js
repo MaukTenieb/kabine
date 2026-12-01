@@ -331,11 +331,11 @@ const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpac
 const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
 ecranTdb.position.set(0, -1.62, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
 /* téléphone en portrait : la dalle panoramique se replie en deux rangées (zones 1 à 4 en haut, 5 à 7 en bas), même dessin, mêmes proportions */
-const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = TDB_H * 2 * TDB_K; const tgP = tdbP.getContext("2d");
+const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = TDB_H * TDB_K; const tgP = tdbP.getContext("2d");
 const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorSpace; tTdbP.anisotropy = 8; tTdbP.generateMipmaps = false; tTdbP.minFilter = THREE.LinearFilter;
-const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, EC_H * 2); let tdbPortrait = false;
+const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, EC_H); let tdbPortrait = false;
 /* pupitre calé en bas du champ de vision, quel que soit le format : il suit le rayon issu de l'œil, à 2,44 m, et reste tourné vers le pilote */
-function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 : 0.27) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.72 : 0.85));
+function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 : 0.27) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.45 : 0.85));
   ecranTdb.position.set(0, 0.12 - 2.44 * Math.sin(th), -0.5 - 2.44 * Math.cos(th)); ecranTdb.rotation.x = -(Math.PI / 2 - th) + 0.24;
   /* replié : la dalle entière tient dans la largeur visible, interrupteurs compris */
   const p0 = innerHeight > innerWidth ? 0.4 : 0.27, hh = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), prof = 2.44 * Math.cos(th - p0);
@@ -1199,8 +1199,8 @@ function majMissiles(dt) {
 }
 function majLaser(dt) {
   if (J.epee > 0) { J.epee -= dt; if (J.epee <= 0) { J.epee = 0; ticket("Lame repliée."); } }
-  if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="laser"]')?.classList.remove("vide"); } }
-  if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="laser"]')?.classList.add("vide"); } }
+  if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="tir"]')?.classList.remove("vide"); } }
+  if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="tir"]')?.classList.add("vide"); } }
   if (J.laserR > 0) { J.laserR -= dt; if (!J.laserTouche) J.laserTouche = testeLaser(J.laserR <= 0); }
   if (J.laserR > 0) laserApres = 0.35; else if (laserApres > 0) laserApres -= dt;
   const on = J.laserR > 0 || laserApres > 0; rayon.visible = on;
@@ -1294,6 +1294,11 @@ addEventListener("pointermove", e => {
 });
 document.querySelectorAll(".pad button").forEach(b => {
   const k = b.dataset.k;
+  /* 1er déc. 2026 : bouton de tir unique au téléphone — appui bref : laser ; appui long (0,45 s, filet qui se remplit) : salve de missiles */
+  if (k === "tir") { let tm = null, long = false;
+    b.addEventListener("pointerdown", e => { e.preventDefault(); b.classList.add("on", "tient"); long = false; tm = setTimeout(() => { long = true; b.classList.add("long"); appui("missile"); relache("missile"); }, 450); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, e => { if (!b.classList.contains("on")) return; b.classList.remove("on", "tient", "long"); clearTimeout(tm); if (!long && ev === "pointerup") { appui("laser"); setTimeout(() => relache("laser"), 60); } }));
+    return; }
   b.addEventListener("pointerdown", e => { e.preventDefault(); b.classList.add("on"); appui(k); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(ev => b.addEventListener(ev, () => { b.classList.remove("on"); relache(k); }));
 });
@@ -1598,7 +1603,7 @@ function dessineTdb() {
     pic(METEO.k, 2880, 250, 50, AV.b, 4);
     if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(2915, 240, 56, 20); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2917, 242, 52 * clamp((METEO.t + 10) / 50, 0.04, 1), 18); } }
   tTdb.needsUpdate = true;
-  if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H * 2); tgP.drawImage(tdb, 0, 0, TDB_PW * k, TDB_H * k, 0, 0, TDB_PW, TDB_H); tgP.drawImage(tdb, TDB_PW * k, 0, (TDB_W - TDB_PW) * k, TDB_H * k, (TDB_PW - (TDB_W - TDB_PW)) / 2, TDB_H, TDB_W - TDB_PW, TDB_H); tTdbP.needsUpdate = true; }
+  if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H); let dx = 10; for (const [a, b] of [[0, 820], [1260, 1640], [1640, 2060]]) { tgP.drawImage(tdb, a * k, 0, (b - a) * k, TDB_H * k, dx, 0, b - a, TDB_H); dx += b - a; } tTdbP.needsUpdate = true; }
   majHud();
 }
 const hud = $("hud");
