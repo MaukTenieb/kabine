@@ -1,8 +1,9 @@
 Écran de chargement de Kabine
-source          planche Midjourney de Mauk Tenieb (robot de 55 m, cité de panneaux, 1er déc. 2026) ; inscription parasite du flanc de la cabine effacée, hautes lumières du ciel resserrées
-sélection       3 204 variantes d'effets de PhotoFauna rendues, 1 306 retenues après tri automatique (écart à l'original, image vide, doublons), puis deux juges extérieurs successifs
-robot.webp      source agrandie ×2 (Lanczos, accentuation légère), passée dans PhotoFauna (Insert Koin, fotofauna.html) : Camera+ « Oh Brother » version 2.3 ; puis noirs remontés vers #0b0908 avec grain, ogives ravivées vers #c9302a, fumée ramenée à la teinte du ciel
-spectre.webp    source passée dans PhotoFauna : Camera+ « Solarize » (effet Sabattier)
-argentique.webp source passée dans PhotoFauna : Creative Pack « Edgy Ember », puis Camera+ « Silent Movie » version 5.1 – 6.1.1 ; affichée 2 à 3 images par coupure
+source          planche Midjourney de Mauk Tenieb (robot de 55 m, cité de panneaux, 1er déc. 2026) ; inscription parasite du flanc de la cabine effacée
+sélection       3 000 empilements de 3 à 5 effets PhotoFauna rendus (émulsions, procédés anciens, lumières, optiques, textures), 2 426 distincts après tri automatique ; premier juge extérieur sur les 51 planches (relevé planche par planche), second juge extérieur sur les 16 finalistes en pleine taille
+robot.webp      source agrandie ×2, passée dans PhotoFauna (Insert Koin, fotofauna.html) : Analog Film « Negative Landscape 04 », tirage lith, Camera+ « Silent Movie » 3.0 ; rayures, cheveux et poussières de pellicule retirés de l'image fixe (tonalité reconstruite sur le rendu sans défauts) ; couleur reconstruite par virage selon la luminance ; ombres du bas relevées avec le détail de la photo source ; torchères, hublot et bord droit ravivés
+spectre.webp    source passée dans PhotoFauna : Creative Pack « Color Negative », Camera+ « Redscale », filet de lumière « streak », Camera+ « Silent Movie » 2.3
+argentique.webp source passée dans PhotoFauna : Analog Film « Negative Classic 5 06 », Pixlromatic « Ethan », objectif jouet
+animation       rayure verticale et poussières de pellicule dessinées dans le shader, 18 fois par seconde, hors parallaxe
 masque.png      R : fenêtres, lampes et torchères ; V : ciel et fumée — calculés depuis l'image (couleur, luminance, composantes connexes)
 masque.png      B : profondeur calculée en local par Depth Anything V2 Small (format ONNX, fabio-sim/Depth-Anything-ONNX, Apache-2.0), ONNX Runtime
