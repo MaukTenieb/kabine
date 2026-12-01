@@ -137,12 +137,11 @@ const cielBas = new THREE.Color(nuit ? 0x26303d : crepu ? 0x8f7a6a : 0x7d7f80);
 scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0016);
 const hemi = new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85); scene.add(hemi); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85));
 const soleil = new THREE.DirectionalLight(crepu ? 0xffb27a : 0xffe2c4, nuit ? 0.25 : crepu ? 1.4 : 1.5);
-/* 1er déc. 2026 : contre-jour essayé puis écarté — test à l'aveugle, 3 juges : 18 votes sur 18 pour l'éclairage de face (les façades à contre-jour perdent leur texture photographique) */
 soleil.position.set(260, crepu ? 160 : 420, 120); soleil.target.position.set(0, 0, -250); scene.add(soleil, soleil.target);
 const soleilCab = soleil.clone(); soleilCab.target = new THREE.Object3D(); sceneCab.add(soleilCab, soleilCab.target); soleilCab.castShadow = !tactile;
 Object.assign(soleilCab.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 }); soleilCab.shadow.mapSize.set(1024, 1024); soleilCab.shadow.bias = -0.0005; soleilCab.shadow.normalBias = 0.02;
 const dirSoleil = new THREE.Vector3(260, crepu ? 160 : 420, 120).normalize();
-soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048); Object.assign(soleil.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 50, far: 2400 }); soleil.shadow.normalBias = 0.6; soleil.shadow.bias = -0.0008;
+soleil.castShadow = true; soleil.shadow.mapSize.set(1024, 1024); Object.assign(soleil.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 50, far: 1200 }); soleil.shadow.bias = -0.0008;
 
 /* éclairage d'environnement : panorama HDR réel (Poly Haven, CC0), choisi selon l'heure du joueur */
 {
@@ -196,11 +195,6 @@ const ciel = window.__ciel;
 
 /* ================= sol et ville ================= */
 const batiments = []; let villesRef = null;
-/* 1er déc. 2026 : ombre de contact (tache sombre douce) sous le monstre, les voitures et les autobus : ils reposent sur le sol */
-const tContact = new THREE.CanvasTexture(toile(128, 128, (g, w) => { const d = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); d.addColorStop(0, "rgba(0,0,0,.85)"); d.addColorStop(0.55, "rgba(0,0,0,.45)"); d.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = d; g.fillRect(0, 0, w, w); }));
-const matContact = new THREE.MeshBasicMaterial({ map: tContact, transparent: true, depthWrite: false, fog: true }), geoContact = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-function ombresSous(im, sx, sz) { const o = new THREE.InstancedMesh(geoContact, matContact, im.count), m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3();
-  for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); m4.decompose(p, q, e); p.y = 0.08; m4.compose(p, q, new THREE.Vector3(sx, 1, sz)); o.setMatrixAt(i, m4); } o.frustumCulled = false; o.renderOrder = 1; scene.add(o); return o; }
 /* sol : la même dalle tirée à deux échelles et deux angles, mêlées par un masque de grande taille, pour casser la répétition */
 const matSol = new THREE.MeshStandardMaterial({ map: tSol, color: 0x8a8884, normalMap: nrm("n_sol", 60), normalScale: new THREE.Vector2(0.7, 0.7), roughness: nuit ? 0.62 : 0.9, envMapIntensity: nuit ? 1.4 : 1 }); /* de nuit, asphalte humide : reflets diffus des lueurs (1er déc. 2026) */
 matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `
@@ -211,7 +205,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
 {
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), matSol);
   sol.rotation.x = -Math.PI / 2; sol.receiveShadow = true; scene.add(sol);
-  const N = 760, box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+  const N = 520, box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
   const mat = new THREE.MeshStandardMaterial({ map: tFacade, roughness: 0.9, emissiveMap: nuit ? tFacade : null, emissive: nuit ? new THREE.Color(0x553a12) : new THREE.Color(0) });
   /* façades à l'échelle réelle : un panneau d'image = 36 m de large sur 40 m de haut, quelle que soit la taille de l'immeuble */
   mat.onBeforeCompile = sh => {
@@ -219,7 +213,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     const atlas = m => `vec2 uA_${m} = (fract(vMapUv) * 0.994 + 0.003 + vCase) * 0.5; vec4 ${m} = textureGrad(map, uA_${m}, dFdx(vMapUv) * 0.5, dFdy(vMapUv) * 0.5);`;
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", atlas("sampledDiffuseColor") + " diffuseColor *= sampledDiffuseColor;\n#include <map_fragment>").replace("#include <map_fragment>", "").replace("#include <emissivemap_fragment>", "#ifdef USE_EMISSIVEMAP\n" + atlas("emC") + " totalEmissiveRadiance *= emC.rgb;\n#endif");
     /* crasse au pied des immeubles, toits en bitume sombre */
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 8.0, vHaut)) * (vToit > 0.5 ? 0.32 : 1.0);");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 16.0, vHaut)) * (vToit > 0.5 ? 0.32 : 1.0);");
     sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
     vec4 wq = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vec3 nq = normalize(mat3(instanceMatrix) * objectNormal);
     vMapUv = abs(nq.y) > 0.5 ? vec2(0.02, 0.02) : vec2((abs(nq.x) > 0.5 ? wq.z : wq.x) / (30.0 + aVar.y * 12.0), wq.y / 40.0) + vec2(aVar.x, floor(aVar.y * 3.0) / 3.0);
@@ -233,22 +227,18 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const toits = new THREE.InstancedMesh(box, matToit, NT), cuveG = new THREE.CylinderGeometry(2.6, 2.6, 4.5, 12); cuveG.translate(0, 2.25, 0);
   const cuves = new THREE.InstancedMesh(cuveG, new THREE.MeshStandardMaterial({ color: 0x4a3c30, roughness: 0.8, metalness: 0.3 }), NT);
   let nToit = 0, nCuve = 0;
-  let k = 0, graine = 7, graine2 = 91; const rnd2 = () => (graine2 = (graine2 * 48271) % 2147483647) / 2147483647; const rnd = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+  let k = 0, graine = 7; const rnd = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
   for (let gx = -14; gx <= 14 && k < N; gx++) for (let gz = -14; gz <= 14 && k < N; gz++) {
     const x = gx * 70 + (rnd() - .5) * 6, z = gz * 70 + (rnd() - .5) * 6;   /* rues droites de 20 à 30 m */
     if (gx % 3 === 0 || gz % 3 === 0) continue;              /* boulevards de 90 à 120 m tous les 210 m : le combat se joue entre les immeubles */
-    /* 1er déc. 2026 : plus aucun îlot vide — la case autrefois vide reçoit un immeuble bas de 5 à 9 étages, tiré par un hasard séparé : les tours d'origine gardent leur place exacte (test à l'aveugle) */
-    if (rnd() < 0.3) { if (k < N) { const w = 30 + rnd2() * 14, d = 30 + rnd2() * 14, h = 16 + rnd2() * 12; p.set(x, 0, z); s.set(w, h, d); q.identity(); m.compose(p, q, s); villes.setMatrixAt(k, m);
-        villes.setColorAt(k++, new THREE.Color().setHSL(0.07 + rnd2() * 0.08, 0.05 + rnd2() * 0.08, 0.3 + rnd2() * 0.18)); batiments.push({ x, z, hw: w / 2, hd: d / 2, i: k - 1, j: -1, tombe: false, h0: h, h1: 0 });
-        if (nToit < NT) { p.set(x + (rnd2() - .5) * w * 0.4, h, z + (rnd2() - .5) * d * 0.4); s.set(4 + rnd2() * 5, 2.5 + rnd2() * 3, 4 + rnd2() * 5); m.compose(p, q, s); toits.setMatrixAt(nToit++, m); } }
-      continue; }
-    const bas = false, w = 22 + rnd() * 26, d = 22 + rnd() * 26, h = 18 + Math.pow(rnd(), 2) * 120;
+    if (rnd() < 0.3) continue;
+    const w = 22 + rnd() * 26, d = 22 + rnd() * 26, h = 18 + Math.pow(rnd(), 2) * 120;
     p.set(x, 0, z); s.set(w, h, d); q.identity();
     const coul = new THREE.Color().setHSL(0.07 + rnd() * 0.08, 0.05 + rnd() * 0.08, 0.26 + rnd() * 0.2);
     m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); batiments.push({ x, z, hw: w / 2, hd: d / 2, i: k - 1, j: -1, tombe: false, h0: h, h1: 0 });
     /* gradin en retrait sur un immeuble sur deux, puis édicule technique et château d'eau sur le toit */
     let top = h, tw = w, td = d;
-    if (!bas && rnd() < 0.5 && k < N) { tw = w * (0.55 + rnd() * 0.25); td = d * (0.55 + rnd() * 0.25); const h2 = h * (0.15 + rnd() * 0.35); p.set(x, h, z); s.set(tw, h2, td); m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); top = h + h2; batiments[batiments.length - 1].j = k - 1; batiments[batiments.length - 1].h1 = h2; }
+    if (rnd() < 0.5 && k < N) { tw = w * (0.55 + rnd() * 0.25); td = d * (0.55 + rnd() * 0.25); const h2 = h * (0.15 + rnd() * 0.35); p.set(x, h, z); s.set(tw, h2, td); m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); top = h + h2; batiments[batiments.length - 1].j = k - 1; batiments[batiments.length - 1].h1 = h2; }
     if (nToit < NT) { p.set(x + (rnd() - .5) * tw * 0.4, top, z + (rnd() - .5) * td * 0.4); s.set(4 + rnd() * 5, 2.5 + rnd() * 3, 4 + rnd() * 5); m.compose(p, q, s); toits.setMatrixAt(nToit++, m); }
     if (rnd() < 0.35 && nCuve < NT) { p.set(x + (rnd() - .5) * tw * 0.5, top, z + (rnd() - .5) * td * 0.5); s.set(1, 1, 1); m.compose(p, q, s); cuves.setMatrixAt(nCuve++, m); }
   }
@@ -261,53 +251,21 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const tetes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.4, 0.6).translate(0.8, 12, 0), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: nuit || crepu ? 0xffc070 : 0x000000, emissiveIntensity: 2 }), nL);
   for (let i = 0; i < nL; i++) { const ax = i % 2, L = ((i >> 1) / (nL / 2) - 0.5) * 1260, cote = (i >> 1) % 2 ? 1 : -1, a = ax ? 0 : Math.PI / 2; m.compose(new THREE.Vector3(ax ? cote * 44 : L, 0, ax ? L : cote * 44), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cote > 0 ? a + Math.PI : a), new THREE.Vector3(1, 1, 1)); lampe.setMatrixAt(i, m); tetes.setMatrixAt(i, m); }
   scene.add(lampe, tetes);
-  /* 1er déc. 2026 (audit externe, gravité 5) : réseau de rues lisible — chaussées sombres, trottoirs de béton surélevés de 18 cm avec bordure, terre-plein planté au milieu des boulevards,
-     marquages en tirets tous les 3,5 m ; textures plaquées en coordonnées du monde (une dalle = 12 m) : la largeur d'une voie et la taille d'une voiture donnent l'échelle du monstre */
-  { const monde = (couleur, ech, rug) => { const mt = new THREE.MeshStandardMaterial({ map: tSol, color: couleur, roughness: rug });
-      mt.onBeforeCompile = sh => { sh.vertexShader = "varying vec2 vWxz;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWxz = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;");
-        sh.fragmentShader = "varying vec2 vWxz;\n" + sh.fragmentShader.replace("#include <map_fragment>", `vec4 sampledDiffuseColor = texture2D(map, vWxz / ${ech.toFixed(1)}) * (0.85 + 0.3 * texture2D(map, vWxz / 410.0).r); diffuseColor *= sampledDiffuseColor;`); }; return mt; };
-    const plan = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bloc = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    const L = 1500, BV = [], RU = [];
-    for (let i = -4; i <= 4; i++) BV.push(i * 210);
-    for (let g = -15; g <= 14; g++) { const c = g * 70 + 35; if (Math.abs(c - 210 * Math.round(c / 210)) > 50) RU.push(c); }
-    const voies = [], trot = [], mili = [], tirets = [];
-    const axe = (c, demi, tr, ns) => { voies.push([c, demi, ns]); trot.push([c - demi - tr / 2, tr, ns], [c + demi + tr / 2, tr, ns]); };
-    BV.forEach(c => { axe(c, 18, 8, 0); axe(c, 18, 8, 1); mili.push([c, 4, 0], [c, 4, 1]); for (const o of [5.5, 9, 12.5, 16]) for (const sg of [-1, 1]) tirets.push([c + sg * o, 0], [c + sg * o, 1]); });
-    RU.forEach(c => { axe(c, 7, 4, 0); axe(c, 7, 4, 1); tirets.push([c, 0], [c, 1]); });
-    const pose = (im, lst, h, y) => { const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); lst.forEach(([c, w, ns], i) => { m4.compose(ns ? new THREE.Vector3(0, y, c) : new THREE.Vector3(c, y, 0), qq, ns ? new THREE.Vector3(L * 2, h, w) : new THREE.Vector3(w, h, L * 2)); im.setMatrixAt(i, m4); }); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); };
-    pose(new THREE.InstancedMesh(plan, new THREE.MeshStandardMaterial({ color: 0x2e2e30, roughness: 0.85 }), voies.length), voies.map(([c, d, ns]) => [c, d * 2, ns]), 1, 0.03);
-    pose(new THREE.InstancedMesh(bloc, monde(0xa7a298, 6, 0.95), trot.length), trot, 0.18, 0);
-    pose(new THREE.InstancedMesh(bloc, monde(0x4a5236, 8, 1), mili.length), mili, 0.25, 0);
-    const PAS = 12, N1 = Math.floor(1200 / PAS), ti = new THREE.InstancedMesh(plan, new THREE.MeshStandardMaterial({ color: 0xb8b4a8, roughness: 0.9, transparent: true, opacity: 0.65 }), tirets.length * N1), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); let n = 0;
-    tirets.forEach(([c, ns]) => { for (let j = 0; j < N1; j++) { const t = -600 + j * PAS; m4.compose(ns ? new THREE.Vector3(t, 0.05, c) : new THREE.Vector3(c, 0.05, t), qq, ns ? new THREE.Vector3(6, 1, 0.3) : new THREE.Vector3(0.3, 1, 6)); ti.setMatrixAt(n++, m4); } });
-    ti.count = n; ti.receiveShadow = true; ti.frustumCulled = false; scene.add(ti); }
   /* voitures garées le long des rues, gabarit européen 4,2 × 1,8 m, couleurs de parc automobile réel */
-  const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV + 400);
-  const COUL = [0x8f8a7c, 0x2a2c2e, 0xb9b3a2, 0x6a3a2c, 0x46566a, 0x7d7a6c, 0x4a5240, 0x9c8c6c, 0x7a4a34]; /* teintes d'époque délavées (audit externe) */
+  const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV);
+  const COUL = [0x8a8d90, 0x1d1f22, 0xe6e6e2, 0x6f1d1b, 0x2a3a52, 0x9b9b8f, 0x3f4a3a, 0xb8b2a4];
   let nv = 0; for (let tries = 0; nv < NV && tries < 6000; tries++) { const rue = rnd() < 0.5, gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, cote = rnd() < .5 ? -1 : 1;
     const x = rue ? gx * 70 + 35 + cote * 8 : along, z = rue ? along : gx * 70 + 35 + cote * 8; if (false) continue;
     m.compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rue ? 0 : Math.PI / 2), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
-  /* 1er déc. 2026 (audit externe : « aucun objet de taille connue ») : voitures et autobus sur les trois boulevards centraux où se joue le combat — garées le long des trottoirs, abandonnées en travers des voies */
-  for (const c of [-210, 0, 210]) for (const ns of [0, 1]) for (let t = -560; t <= 560 && nv < NV + 400; t += 7) { if (Math.abs(t - 210 * Math.round(t / 210)) < 26 || Math.abs(t) < 30 && c === 0) continue;
-    const r = rnd(); if (r > 0.62) continue; const garee = r < 0.4, cote = rnd() < .5 ? -1 : 1, off = garee ? cote * 16.3 : cote * (4 + rnd() * 11), ang = (ns ? Math.PI / 2 : 0) + (garee ? 0 : (rnd() - .5) * 1.6);
-    m.compose(ns ? new THREE.Vector3(t, 0, c + off) : new THREE.Vector3(c + off, 0, t), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
-  voit.count = nv; voit.frustumCulled = false; ombresSous(voit, 3.2, 6.2);
-  { const NB = 26, bus = new THREE.InstancedMesh(new THREE.BoxGeometry(2.55, 3.1, 12).translate(0, 1.55, 0), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), NB); let nb = 0;
-    for (let i = 0; i < 80 && nb < NB; i++) { const c = [-210, 0, 210][Math.floor(rnd() * 3)], ns = rnd() < .5, t = (rnd() - .5) * 1100; if (Math.abs(t - 210 * Math.round(t / 210)) < 30) continue; const off = (rnd() < .5 ? -1 : 1) * (6 + rnd() * 9);
-      m.compose(ns ? new THREE.Vector3(t, 0, c + off) : new THREE.Vector3(c + off, 0, t), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (ns ? Math.PI / 2 : 0) + (rnd() - .5) * 0.7), new THREE.Vector3(1, 1, 1)); bus.setMatrixAt(nb, m); bus.setColorAt(nb++, new THREE.Color([0xc9a227, 0x7c8a94, 0xa83a2a, 0xd8d2c0][Math.floor(rnd() * 4)])); }
-    bus.count = nb; bus.castShadow = true; bus.frustumCulled = false; scene.add(bus); ombresSous(bus, 4.4, 15); }
+  voit.count = nv;
   /* arbres d'alignement : tronc et houppier, 9 à 14 m */
-  const NA = 720, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
+  const NA = 400, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
   const houp = new THREE.InstancedMesh((() => { /* houppier en lobes : trois masses soudées, bord déchiqueté, plus sombre dessous */ const g = new THREE.IcosahedronGeometry(1, 2), pa = g.attributes.position, v = new THREE.Vector3(), col = [];
     for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i); const lobe = 1 + 0.28 * Math.sin(v.x * 4.1 + 1) * Math.sin(v.z * 3.7) + 0.22 * Math.sin(v.y * 5.3 + v.x * 2) + 0.12 * Math.sin(v.x * 13 + v.z * 11 + v.y * 7); v.multiplyScalar(lobe); if (v.y < -0.2) v.y = -0.2 - (v.y + 0.2) * 0.35; pa.setXYZ(i, v.x, v.y, v.z); const k = 0.55 + 0.45 * clamp((v.y + 0.4) / 1.4, 0, 1); col.push(k, k, k); }
     g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g.translate(0, 1.1, 0); })(), new THREE.MeshStandardMaterial({ color: 0x2f3a26, roughness: 0.95, vertexColors: true, flatShading: false }), NA);
   let na = 0; for (let tries = 0; na < NA && tries < 4000; tries++) { const gx = Math.round((rnd() - .5) * 28), along = (rnd() - .5) * 1960, x = rnd() < .5 ? gx * 70 + 35 + 12 : along, z = x === along ? gx * 70 + 35 + 12 : along;
     if (false) continue; const hs = 0.8 + rnd() * 0.5; m.compose(new THREE.Vector3(x, 0, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m);
     m.compose(new THREE.Vector3(x, 4.2 * hs, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.3), new THREE.Vector3(3.6 * hs, 3.2 * hs, 3.6 * hs)); houp.setMatrixAt(na++, m); }
-  /* arbres d'alignement sur les terre-pleins des boulevards centraux, tous les 14 m */
-  for (const c of [-210, 0, 210]) for (const ns of [0, 1]) for (let t = -560; t <= 560 && na < NA; t += 14) { if (Math.abs(t - 210 * Math.round(t / 210)) < 30) continue; const hs = 0.85 + rnd() * 0.4, x = ns ? t : c, z = ns ? c : t;
-    m.compose(new THREE.Vector3(x, 0.25, z), q.identity(), new THREE.Vector3(hs, hs, hs)); tronc.setMatrixAt(na, m); m.compose(new THREE.Vector3(x, 4.4 * hs, z), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.3), new THREE.Vector3(3.6 * hs, 3.2 * hs, 3.6 * hs)); houp.setMatrixAt(na++, m); }
-  tronc.frustumCulled = houp.frustumCulled = false;
   tronc.count = houp.count = na; /* 29 nov. : feuillage hors du calcul d'ombre — 400 houppiers doublaient le coût de la carte d'ombre (mesure : 10 images/s sur Radeon Vega 8) */ scene.add(tronc, houp);
   voit.castShadow = true; scene.add(voit);
   for (const [px, pz] of [[-260, -420], [240, -90]]) { const py = new THREE.Group(); py.position.set(px, 0, pz);
@@ -409,7 +367,7 @@ function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? REG_P
    elle se dessine dans un canevas 2D à la définition native de l'écran, posé chaque image sur les quatre coins projetés de la dalle par une homographie CSS */
 const pup = document.createElement("canvas"); pup.id = "pupitre"; pup.setAttribute("aria-hidden", "true");
 pup.style.cssText = "position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;z-index:0;will-change:transform;visibility:hidden";
-canvas.after(pup); const pg2 = pup.getContext("2d"); let pupK = 0.5, pupL = 0;
+canvas.after(pup); const pg2 = pup.getContext("2d"); let pupK = 0.5, pupL = 0, pupHaut = 0;
 function homographie(w, h, q) { /* carré (0,0)-(w,h) vers le quadrilatère q (haut gauche, haut droite, bas droite, bas gauche) */
   const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
   let a, b, c = x0, d, e, f = y0, g, hh;
@@ -424,7 +382,7 @@ function majPupitre() { const P = ecranTdb.geometry.parameters, hw = P.width / 2
   const lw = tdbPortrait ? TDB_PW : TDB_W, lh = tdbPortrait ? 2 * TDB_H : TDB_H, larg = Math.max(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1])) * (devicePixelRatio || 1);
   const k = clamp(Math.ceil(larg / lw * 8) / 8, 0.25, 1);
   if (k !== pupK || lw !== pupL) { pupK = k; pupL = lw; tdb.width = Math.round(TDB_W * k); tdb.height = Math.round(TDB_H * k); pup.width = Math.round(lw * k); pup.height = Math.round(lh * k); pup.style.width = pup.width + "px"; pup.style.height = pup.height + "px"; if (M) dessineTdb(); }
-  pup.style.transform = homographie(pup.width, pup.height, q); pup.style.visibility = ecranTdb.visible ? "visible" : "hidden"; }
+  pupHaut = Math.min(q[0][1], q[1][1]) - r.top; pup.style.transform = homographie(pup.width, pup.height, q); pup.style.visibility = ecranTdb.visible ? "visible" : "hidden"; }
 function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; 
   ecranTdb.children.forEach(c => { if (c.geometry && c.geometry.type === "PlaneGeometry") c.geometry = ecranTdb.geometry; }); ecranTdb.scale.setScalar(1); }
 { const verre = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
@@ -1007,29 +965,8 @@ function lieModele(id) { const m = MOD[id]; if (m.mesh) return m.mesh;
   art.forEach((a, i) => a.rotation.copy(rot[i])); corps.quaternion.copy(q0); m.mesh = mesh; return mesh; }
 function modeleSculpte(f) { cachesM.forEach(o => o.visible = true); cachesM = []; Object.values(MOD).forEach(m => { if (m.mesh) m.mesh.visible = false; }); modeleVu = null;
   if (!MOD[f] || M?.type === "colonie") { poseModele(null); return; } if (M?.type === "volant") corps.scale.set(1, 1, 1); const mesh = lieModele(f); poseModele(MOD[f]); mesh.visible = true; modeleVu = f;
-  peauTriplan(mesh);
   { const d = mesh.material; for (const k of ["map", "normalMap", "roughness", "metalness", "envMapIntensity"]) d[k] = matPeau[k]; d.color.copy(matPeau.color); d.normalScale.copy(matPeau.normalScale); d.emissive.setHex(0); d.emissiveMap = null; d.needsUpdate = true; }
   corps.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.modele && o !== pointFaible && o.visible && !o.isSprite && !(o.material && o.material.blending === THREE.AdditiveBlending)) { o.visible = false; cachesM.push(o); } }); }
-/* 1er déc. 2026 (audit externe, gravité 5 : « monstre en pâte à modeler ») : sur le modèle sculpté, la peau se projette sur trois axes à l'échelle réelle (un motif tous les 4 m environ)
-   au lieu des coordonnées du générateur 3D qui l'écrasaient en gris uniforme ; ventre et pattes plus sombres, boue jusqu'à 8 m, albédo ramené dans la plage d'une peau réelle */
-function peauTriplan(mesh) { const d = mesh.material; if (d.userData.triplan) return; d.userData.triplan = true; const g = mesh.geometry; g.computeBoundingBox(); const bb = g.boundingBox, H = Math.max(1e-3, bb.max.y - bb.min.y);
-  const U = { uEch: { value: 6.5 / H }, uMin: { value: bb.min.y }, uH: { value: H } };
-  d.onBeforeCompile = sh => { Object.assign(sh.uniforms, U);
-    sh.vertexShader = "varying vec3 vTP; varying vec3 vTN;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vTP = transformed; vTN = normalize(objectNormal);");
-    sh.fragmentShader = "uniform float uEch, uMin, uH; varying vec3 vTP; varying vec3 vTN;\n" + sh.fragmentShader.replace("#include <map_fragment>", `
-      vec3 bw = pow(abs(vTN), vec3(4.0)); bw /= (bw.x + bw.y + bw.z + 1e-4);
-      vec4 tx = texture2D(map, vTP.zy * uEch) * bw.x + texture2D(map, vTP.xz * uEch) * bw.y + texture2D(map, vTP.xy * uEch) * bw.z;
-      vec4 tl = texture2D(map, vTP.zy * uEch * 0.23 + 0.31) * bw.x + texture2D(map, vTP.xz * uEch * 0.23 + 0.31) * bw.y + texture2D(map, vTP.xy * uEch * 0.23 + 0.31) * bw.z;
-      float hgt = 0.25 * dot(tx.rgb, vec3(0.333)) + dot(tl.rgb, vec3(0.333));
-      diffuseColor *= tx * (0.7 + 0.6 * tl.g) * 0.95;
-      float hN = clamp((vTP.y - uMin) / uH, 0.0, 1.0);
-      diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(0.02, 0.45, hN)) * mix(0.75, 1.0, smoothstep(-0.6, 0.4, vTN.y));
-      float boue = (1.0 - smoothstep(0.06, 0.2 + 0.08 * tl.r, hN));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.13, 0.1), boue * 0.75);`).replace("#include <normal_fragment_maps>", `
-      { vec2 dH = vec2(dFdx(hgt), dFdy(hgt)) * 1.1; vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition); vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
-        normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`);
-  };
-  d.customProgramCacheKey = () => "triplan"; mesh.castShadow = true; mesh.receiveShadow = true; d.needsUpdate = true; }
 Object.keys(MODELES).forEach(id => chargeModele(id).catch(() => {}));
 const LUEURS = {};
 function appliqueForme(f, type) {
@@ -1175,10 +1112,7 @@ function separer() {
    gris : hors de portée ; orange : à portée du laser ; blanc : à portée du poing ; rouge battant : cou découvert et aligné */
 const viseur = document.createElement("div"), crochet = document.createElement("div");
 viseur.className = "viseur"; crochet.className = "crochet"; document.querySelector(".jeu").append(viseur, crochet);
-const ombreM = new THREE.Mesh(geoContact, matContact.clone()); ombreM.renderOrder = 1; scene.add(ombreM);
-function majOmbreM() { if (!M || mode !== "combat") { ombreM.visible = false; return; } const e = (monstre.scale.x || 1) * 34 * (M.type === "colonie" ? 1.6 : 1), a = M.alt || 0;
-  ombreM.visible = M.etat !== "mort" || true; ombreM.position.set(M.pos.x, 0.1, M.pos.z); ombreM.scale.set(e, 1, e * 1.3); ombreM.rotation.y = -(M.cap || 0); ombreM.material.opacity = clamp(1 - a / 60, 0.15, 1); }
-function majViseur() { majOmbreM();
+function majViseur() {
   if (mode !== "combat" || !M || M.etat === "mort") { viseur.style.opacity = crochet.style.opacity = 0; return; }
   const r = canvas.getBoundingClientRect(), c = new THREE.Vector3(); pointFaible.getWorldPosition(c);
   const oeil = new THREE.Vector3(); camera.getWorldPosition(oeil); const d = c.distanceTo(oeil), v = c.clone().project(camera);
@@ -1914,6 +1848,12 @@ function boucle(t) {
     regard.rotation.set(J.tangage + Math.sin(tps * 31) * sh * 0.006, J.lacet + Math.sin(tps * 27) * sh * 0.006, 0, "YXZ");
     tete.rotation.z = lerp(tete.rotation.z, J.chute ? 1.2 : J.eq * 0.12, 1 - Math.pow(0.02, dt));
     tete.position.y = lerp(tete.position.y, J.chute ? 14 : 55 + Math.abs(Math.sin(J.pasPh * Math.PI)) * 0.6, 1 - Math.pow(0.05, dt));
+    /* 1er déc. 2026 : la tête du robot s'incline, cabine comprise, pour garder le milieu du corps du monstre (pieds-tête) au milieu de la fenêtre,
+       entre le haut de l'écran et le pupitre : un petit monstre proche ne passe plus sous le pupitre, un géant proche ne sort plus par le haut */
+    { let cible = 0; if (mode === "combat" && M && M.etat !== "mort" && !J.chute && pupHaut > 0) { tetM.getWorldPosition(_teteV); _oeilV.set(M.pos.x, (M.pos.y + _teteV.y) / 2, M.pos.z).project(camera);
+        if (_oeilV.z < 1) { const H = canvas.clientHeight || innerHeight, th = Math.tan(camera.fov * Math.PI / 360), yc = 1 - 2 * (pupHaut * 0.5) / H;
+          cible = clamp((J.incl || 0) + Math.atan(clamp(_oeilV.y, -3, 3) * th) - Math.atan(yc * th), -0.75, 0.4); } else cible = J.incl || 0; }
+      J.incl = lerp(J.incl || 0, cible, 1 - Math.pow(0.2, dt)); tete.rotation.x = J.incl; }
     /* bras et manettes */
     bras.forEach(b => { const u = b.userData, actif = J.frappeT > 0 && Math.sign(J.frappeCote) === u.sx;
       const e = 0.55 - J.frappeT, ext = actif ? (e < 0.12 ? e / 0.12 : e < 0.32 ? 1 : Math.max(0, 1 - (e - 0.32) / 0.23)) : 0; /* jaillit en 0,12 s, reste tendu 0,2 s, revient */ u.ext = lerp(u.ext, ext, 1 - Math.exp(-60 * dtr)); u.garde = lerp(u.garde, J.garde ? 1 : 0, 1 - Math.exp(-10 * dtr));

@@ -59,6 +59,10 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne (1er déc.) : porte-clé en vrai pendule (gravité, inertie, frottement) soumis aux accélérations réelles de la cabine — pas, virages, saut (il flotte en vol, retombe à la réception), chute et roulis ; chaque choc le lance dans le sens du coup, proportionnellement ; butées vitre et plafond. Mesures : choc de 3 → 38°, amorti en 3 à 4 battements ; chute → pend à 69° avec la cabine.
 - En ligne (1er déc.) : pupitre en portrait sur deux rangées, sept zones sans exception (horizon, horloge, calendrier et météo rétablis), dalle élargie à toute la largeur, au-dessus des boutons ; bandeau des armes calé par calcul sur le bord haut de la dalle ; sismographe, calendrier et signes anciens plus contrastés.
 
+### 1er déc., 17 h 31 — retours de Mauk Tenieb après partie
+- En ligne : monde de jour rendu à l'état du 07c1101 (rues, voitures, autobus, immeubles bas, peau sombre du monstre retirés) ; ordre de Mauk Tenieb : « les vues d'avant, pour le jour, étaient simples et belles ». Les tests à l'aveugle du matin (réalisme 15-0) mesuraient un détail sur image fixe ; le joueur juge la lisibilité en partie. Leçon : juger en partie jouée, au format du téléphone, pas sur capture isolée.
+- En ligne : la tête du robot s'incline, cabine comprise, pour garder le milieu du corps du monstre au milieu de la fenêtre. Parties jouées en portrait (390×844), corps-à-corps de 65 à 80 m : part visible du monstre — Drake, Salamandre, Wyverne, Givre 100 %, Griffon 99 %, Régénérant 89 % (tête qui dépasse en haut). Avant : Drake et Salamandre entièrement cachés derrière le pupitre dès 60 m.
+
 ## Indicateurs
 
 Les notes /10 sont des avis d'un juge IA, sans valeur de mesure : même modèle que la session, informé des corrections aux audits 2 et 3, un seul passage, aucune référence étalonnée. Les seules mesures valables viennent du protocole ci-dessous.
