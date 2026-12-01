@@ -41,32 +41,39 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne : peau du monstre projetée à l'échelle réelle, relief tiré de la texture, ventre et pattes sombres, boue jusqu'à 8 m.
 - En ligne : réseau de rues (chaussées sombres, trottoirs surélevés, terre-pleins plantés, marquages tous les 3,5 m), textures à l'échelle réelle.
 - En ligne : horizon fondu dans la brume ; la bande de terre sombre de la photo du ciel disparaît (audit externe, défaut de gravité 5).
-- À faire (gravité 5) : îlots vides entre les rues ; les remplir d'immeubles bas autour de cours, parkings et pelouses.
-- À faire (gravité 4) : ombres portées au sol (soleil calé sur le disque du ciel, carte d'ombre plus fine, ombre de contact sous les pieds et les voitures).
+- En ligne : îlots remplis d'immeubles bas de 5 à 9 étages, tours d'origine à leur place ; test à l'aveugle 3 (`preuves/PROTOCOLE.md`) : réalisme 15 votes contre 0, échelle 15 contre 0.
+- En ligne : carte d'ombre plus fine, ombres de contact sous les voitures et les autobus.
+- À faire : ombre de contact du monstre visible ; aux tests, ses pieds se perdent dans la brume ou derrière le pupitre (regard par défaut plus bas, ombre plus large).
+- Écarté : soleil en contre-jour (test 1 : réalisme 0 contre 18).
 - À faire (gravité 4) : façades photographiques sur les blocs gris du premier plan, équipements sur les toits.
-- À faire (gravité 4) : un monstre et un quartier propres à chaque combat.
+- Écarté par Mauk Tenieb : un monstre et un quartier propres à chaque combat.
 - À faire (gravité 3) : grands plis et zones humides sur la peau du monstre ; tête lisible à 240 m.
 - À faire (gravité 3) : regard par défaut plus bas de 4 à 6°, pieds du monstre visibles jusqu'à 70 m.
 - À vérifier : objet vert qui traverse le toit d'un bloc à droite.
 
-## Indicateurs mesurés
+## Indicateurs
+
+Les notes /10 sont des avis d'un juge IA, sans valeur de mesure : même modèle que la session, informé des corrections aux audits 2 et 3, un seul passage, aucune référence étalonnée. Les seules mesures valables viennent du protocole ci-dessous.
+
+Protocole : paires avant/après en ordre aléatoire, sans indication des changements, soumises à 3 juges neufs (préférence à l'aveugle) ; mesures calculées sur les pixels ; captures et version du code conservées dans `preuves/`.
 
 | Indicateur | Valeur | Méthode |
 |---|---|---|
-| Lisibilité des signes | 4,5 → 5,5 → 7 /10 | trois juges externes à l'aveugle, 27 signes rendus à 18 et 36 px |
+| Lisibilité des signes (reconnaissance) | taux de signes reconnus à l'aveugle : 12/27 → 15/27 → 20/27 | trois juges IA, reconnaissance avant lecture de la clé ; seule cette part est vérifiable |
 | Premier contact | 6 à 8 s | bot, moteur accéléré, nuit 1 |
 | Victoire du bot à la nuit 1 | 27 s, robot protégé | bot qui tourne le robot et vise le cou ; dégâts subis neutralisés |
-| Réalisme du monde | 3,5 → 4,5 → 5 /10 | même juge externe, trois audits sur 6 captures (2 combats ; 240, 120 et 70 m) |
-| Lisibilité de l'échelle | 4 → 4,5 → 6 /10 | même juge, mêmes captures |
+| Réalisme du monde (avis) | 3,5 → 4,5 → 5 /10 | avis d'un juge IA, informé des corrections : valeur indicative seulement |
+| Lisibilité de l'échelle (avis) | 4 → 4,5 → 6 /10 | même réserve |
 | Fluidité sur appareil réel | inconnue | rendu de test logiciel à 2 images/s |
 
 ## Leçons de travail
 
-1. Un juge externe à l'aveugle valide chaque livrable visuel avant qu'il parte vers Mauk Tenieb. Le premier juge arrive au premier tour.
-2. Un parti pris graphique change seulement sur une mesure ; chaque aller-retour coûte du temps et des jetons.
-3. Une capture envoyée vient du serveur vérifié juste avant, et sa légende décrit l'image réelle.
-4. Une fonction annoncée « en ligne » a été vue en jeu ; sinon elle reste « à vérifier ».
-5. Chaque changement se teste en paysage et en portrait, mini-barre d'Insert Koin chargée.
-6. Les priorités suivent le poids sur la qualité du jeu : le rendu du monde passe avant les retouches d'interface.
-7. Une suppression demande l'accord de Mauk Tenieb ; une fonction qu'il a demandée et qui disparaît figure ici en « à faire ».
-8. Les armes principales gardent chacune leur touche.
+1. Une note de juge IA est un avis ; une preuve exige une comparaison à l'aveugle, plusieurs juges neufs sans indication des changements, et des mesures sur les pixels.
+2. Un juge externe à l'aveugle valide chaque livrable visuel avant qu'il parte vers Mauk Tenieb. Le premier juge arrive au premier tour.
+3. Un parti pris graphique change seulement sur une mesure ; chaque aller-retour coûte du temps et des jetons.
+4. Une capture envoyée vient du serveur vérifié juste avant, et sa légende décrit l'image réelle.
+5. Une fonction annoncée « en ligne » a été vue en jeu ; sinon elle reste « à vérifier ».
+6. Chaque changement se teste en paysage et en portrait, mini-barre d'Insert Koin chargée.
+7. Les priorités suivent le poids sur la qualité du jeu : le rendu du monde passe avant les retouches d'interface.
+8. Une suppression demande l'accord de Mauk Tenieb ; une fonction qu'il a demandée et qui disparaît figure ici en « à faire ».
+9. Les armes principales gardent chacune leur touche.

@@ -136,11 +136,12 @@ const cielBas = new THREE.Color(nuit ? 0x26303d : crepu ? 0x8f7a6a : 0x7d7f80);
 scene.fog = new THREE.FogExp2(cielBas.clone().lerp(new THREE.Color(0x777777), 0.2), nuit ? 0.0028 : 0.0016);
 const hemi = new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85); scene.add(hemi); sceneCab.add(new THREE.HemisphereLight(cielHaut, 0x3a3428, nuit ? 0.6 : 0.85));
 const soleil = new THREE.DirectionalLight(crepu ? 0xffb27a : 0xffe2c4, nuit ? 0.25 : crepu ? 1.4 : 1.5);
+/* 1er déc. 2026 : contre-jour essayé puis écarté — test à l'aveugle, 3 juges : 18 votes sur 18 pour l'éclairage de face (les façades à contre-jour perdent leur texture photographique) */
 soleil.position.set(260, crepu ? 160 : 420, 120); soleil.target.position.set(0, 0, -250); scene.add(soleil, soleil.target);
 const soleilCab = soleil.clone(); soleilCab.target = new THREE.Object3D(); sceneCab.add(soleilCab, soleilCab.target); soleilCab.castShadow = !tactile;
 Object.assign(soleilCab.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 40 }); soleilCab.shadow.mapSize.set(1024, 1024); soleilCab.shadow.bias = -0.0005; soleilCab.shadow.normalBias = 0.02;
 const dirSoleil = new THREE.Vector3(260, crepu ? 160 : 420, 120).normalize();
-soleil.castShadow = true; soleil.shadow.mapSize.set(1024, 1024); Object.assign(soleil.shadow.camera, { left: -260, right: 260, top: 260, bottom: -260, near: 50, far: 1200 }); soleil.shadow.bias = -0.0008;
+soleil.castShadow = true; soleil.shadow.mapSize.set(2048, 2048); Object.assign(soleil.shadow.camera, { left: -320, right: 320, top: 320, bottom: -320, near: 50, far: 2400 }); soleil.shadow.normalBias = 0.6; soleil.shadow.bias = -0.0008;
 
 /* éclairage d'environnement : panorama HDR réel (Poly Haven, CC0), choisi selon l'heure du joueur */
 {
@@ -194,6 +195,11 @@ const ciel = window.__ciel;
 
 /* ================= sol et ville ================= */
 const batiments = []; let villesRef = null;
+/* 1er déc. 2026 : ombre de contact (tache sombre douce) sous le monstre, les voitures et les autobus : ils reposent sur le sol */
+const tContact = new THREE.CanvasTexture(toile(128, 128, (g, w) => { const d = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); d.addColorStop(0, "rgba(0,0,0,.85)"); d.addColorStop(0.55, "rgba(0,0,0,.45)"); d.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = d; g.fillRect(0, 0, w, w); }));
+const matContact = new THREE.MeshBasicMaterial({ map: tContact, transparent: true, depthWrite: false, fog: true }), geoContact = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+function ombresSous(im, sx, sz) { const o = new THREE.InstancedMesh(geoContact, matContact, im.count), m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Vector3();
+  for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); m4.decompose(p, q, e); p.y = 0.08; m4.compose(p, q, new THREE.Vector3(sx, 1, sz)); o.setMatrixAt(i, m4); } o.frustumCulled = false; o.renderOrder = 1; scene.add(o); return o; }
 /* sol : la même dalle tirée à deux échelles et deux angles, mêlées par un masque de grande taille, pour casser la répétition */
 const matSol = new THREE.MeshStandardMaterial({ map: tSol, color: 0x8a8884, normalMap: nrm("n_sol", 60), normalScale: new THREE.Vector2(0.7, 0.7), roughness: nuit ? 0.62 : 0.9, envMapIntensity: nuit ? 1.4 : 1 }); /* de nuit, asphalte humide : reflets diffus des lueurs (1er déc. 2026) */
 matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `
@@ -204,7 +210,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
 {
   const sol = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), matSol);
   sol.rotation.x = -Math.PI / 2; sol.receiveShadow = true; scene.add(sol);
-  const N = 520, box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
+  const N = 760, box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
   const mat = new THREE.MeshStandardMaterial({ map: tFacade, roughness: 0.9, emissiveMap: nuit ? tFacade : null, emissive: nuit ? new THREE.Color(0x553a12) : new THREE.Color(0) });
   /* façades à l'échelle réelle : un panneau d'image = 36 m de large sur 40 m de haut, quelle que soit la taille de l'immeuble */
   mat.onBeforeCompile = sh => {
@@ -212,7 +218,7 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
     const atlas = m => `vec2 uA_${m} = (fract(vMapUv) * 0.994 + 0.003 + vCase) * 0.5; vec4 ${m} = textureGrad(map, uA_${m}, dFdx(vMapUv) * 0.5, dFdy(vMapUv) * 0.5);`;
     sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", atlas("sampledDiffuseColor") + " diffuseColor *= sampledDiffuseColor;\n#include <map_fragment>").replace("#include <map_fragment>", "").replace("#include <emissivemap_fragment>", "#ifdef USE_EMISSIVEMAP\n" + atlas("emC") + " totalEmissiveRadiance *= emC.rgb;\n#endif");
     /* crasse au pied des immeubles, toits en bitume sombre */
-    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 16.0, vHaut)) * (vToit > 0.5 ? 0.32 : 1.0);");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 8.0, vHaut)) * (vToit > 0.5 ? 0.32 : 1.0);");
     sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", `#include <project_vertex>
     vec4 wq = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vec3 nq = normalize(mat3(instanceMatrix) * objectNormal);
     vMapUv = abs(nq.y) > 0.5 ? vec2(0.02, 0.02) : vec2((abs(nq.x) > 0.5 ? wq.z : wq.x) / (30.0 + aVar.y * 12.0), wq.y / 40.0) + vec2(aVar.x, floor(aVar.y * 3.0) / 3.0);
@@ -226,18 +232,22 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const toits = new THREE.InstancedMesh(box, matToit, NT), cuveG = new THREE.CylinderGeometry(2.6, 2.6, 4.5, 12); cuveG.translate(0, 2.25, 0);
   const cuves = new THREE.InstancedMesh(cuveG, new THREE.MeshStandardMaterial({ color: 0x4a3c30, roughness: 0.8, metalness: 0.3 }), NT);
   let nToit = 0, nCuve = 0;
-  let k = 0, graine = 7; const rnd = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+  let k = 0, graine = 7, graine2 = 91; const rnd2 = () => (graine2 = (graine2 * 48271) % 2147483647) / 2147483647; const rnd = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
   for (let gx = -14; gx <= 14 && k < N; gx++) for (let gz = -14; gz <= 14 && k < N; gz++) {
     const x = gx * 70 + (rnd() - .5) * 6, z = gz * 70 + (rnd() - .5) * 6;   /* rues droites de 20 à 30 m */
     if (gx % 3 === 0 || gz % 3 === 0) continue;              /* boulevards de 90 à 120 m tous les 210 m : le combat se joue entre les immeubles */
-    if (rnd() < 0.3) continue;
-    const w = 22 + rnd() * 26, d = 22 + rnd() * 26, h = 18 + Math.pow(rnd(), 2) * 120;
+    /* 1er déc. 2026 : plus aucun îlot vide — la case autrefois vide reçoit un immeuble bas de 5 à 9 étages, tiré par un hasard séparé : les tours d'origine gardent leur place exacte (test à l'aveugle) */
+    if (rnd() < 0.3) { if (k < N) { const w = 30 + rnd2() * 14, d = 30 + rnd2() * 14, h = 16 + rnd2() * 12; p.set(x, 0, z); s.set(w, h, d); q.identity(); m.compose(p, q, s); villes.setMatrixAt(k, m);
+        villes.setColorAt(k++, new THREE.Color().setHSL(0.07 + rnd2() * 0.08, 0.05 + rnd2() * 0.08, 0.3 + rnd2() * 0.18)); batiments.push({ x, z, hw: w / 2, hd: d / 2, i: k - 1, j: -1, tombe: false, h0: h, h1: 0 });
+        if (nToit < NT) { p.set(x + (rnd2() - .5) * w * 0.4, h, z + (rnd2() - .5) * d * 0.4); s.set(4 + rnd2() * 5, 2.5 + rnd2() * 3, 4 + rnd2() * 5); m.compose(p, q, s); toits.setMatrixAt(nToit++, m); } }
+      continue; }
+    const bas = false, w = 22 + rnd() * 26, d = 22 + rnd() * 26, h = 18 + Math.pow(rnd(), 2) * 120;
     p.set(x, 0, z); s.set(w, h, d); q.identity();
     const coul = new THREE.Color().setHSL(0.07 + rnd() * 0.08, 0.05 + rnd() * 0.08, 0.26 + rnd() * 0.2);
     m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); batiments.push({ x, z, hw: w / 2, hd: d / 2, i: k - 1, j: -1, tombe: false, h0: h, h1: 0 });
     /* gradin en retrait sur un immeuble sur deux, puis édicule technique et château d'eau sur le toit */
     let top = h, tw = w, td = d;
-    if (rnd() < 0.5 && k < N) { tw = w * (0.55 + rnd() * 0.25); td = d * (0.55 + rnd() * 0.25); const h2 = h * (0.15 + rnd() * 0.35); p.set(x, h, z); s.set(tw, h2, td); m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); top = h + h2; batiments[batiments.length - 1].j = k - 1; batiments[batiments.length - 1].h1 = h2; }
+    if (!bas && rnd() < 0.5 && k < N) { tw = w * (0.55 + rnd() * 0.25); td = d * (0.55 + rnd() * 0.25); const h2 = h * (0.15 + rnd() * 0.35); p.set(x, h, z); s.set(tw, h2, td); m.compose(p, q, s); villes.setMatrixAt(k, m); villes.setColorAt(k++, coul); top = h + h2; batiments[batiments.length - 1].j = k - 1; batiments[batiments.length - 1].h1 = h2; }
     if (nToit < NT) { p.set(x + (rnd() - .5) * tw * 0.4, top, z + (rnd() - .5) * td * 0.4); s.set(4 + rnd() * 5, 2.5 + rnd() * 3, 4 + rnd() * 5); m.compose(p, q, s); toits.setMatrixAt(nToit++, m); }
     if (rnd() < 0.35 && nCuve < NT) { p.set(x + (rnd() - .5) * tw * 0.5, top, z + (rnd() - .5) * td * 0.5); s.set(1, 1, 1); m.compose(p, q, s); cuves.setMatrixAt(nCuve++, m); }
   }
@@ -280,11 +290,11 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   for (const c of [-210, 0, 210]) for (const ns of [0, 1]) for (let t = -560; t <= 560 && nv < NV + 400; t += 7) { if (Math.abs(t - 210 * Math.round(t / 210)) < 26 || Math.abs(t) < 30 && c === 0) continue;
     const r = rnd(); if (r > 0.62) continue; const garee = r < 0.4, cote = rnd() < .5 ? -1 : 1, off = garee ? cote * 16.3 : cote * (4 + rnd() * 11), ang = (ns ? Math.PI / 2 : 0) + (garee ? 0 : (rnd() - .5) * 1.6);
     m.compose(ns ? new THREE.Vector3(t, 0, c + off) : new THREE.Vector3(c + off, 0, t), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang), new THREE.Vector3(1, 1, 1)); voit.setMatrixAt(nv, m); voit.setColorAt(nv++, new THREE.Color(COUL[Math.floor(rnd() * COUL.length)])); }
-  voit.count = nv; voit.frustumCulled = false;
+  voit.count = nv; voit.frustumCulled = false; ombresSous(voit, 3.2, 6.2);
   { const NB = 26, bus = new THREE.InstancedMesh(new THREE.BoxGeometry(2.55, 3.1, 12).translate(0, 1.55, 0), new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.3 }), NB); let nb = 0;
     for (let i = 0; i < 80 && nb < NB; i++) { const c = [-210, 0, 210][Math.floor(rnd() * 3)], ns = rnd() < .5, t = (rnd() - .5) * 1100; if (Math.abs(t - 210 * Math.round(t / 210)) < 30) continue; const off = (rnd() < .5 ? -1 : 1) * (6 + rnd() * 9);
       m.compose(ns ? new THREE.Vector3(t, 0, c + off) : new THREE.Vector3(c + off, 0, t), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (ns ? Math.PI / 2 : 0) + (rnd() - .5) * 0.7), new THREE.Vector3(1, 1, 1)); bus.setMatrixAt(nb, m); bus.setColorAt(nb++, new THREE.Color([0xc9a227, 0x7c8a94, 0xa83a2a, 0xd8d2c0][Math.floor(rnd() * 4)])); }
-    bus.count = nb; bus.castShadow = true; bus.frustumCulled = false; scene.add(bus); }
+    bus.count = nb; bus.castShadow = true; bus.frustumCulled = false; scene.add(bus); ombresSous(bus, 4.4, 15); }
   /* arbres d'alignement : tronc et houppier, 9 à 14 m */
   const NA = 720, tronc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.75, 5, 6).translate(0, 2.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a2e24, roughness: 0.95 }), NA);
   const houp = new THREE.InstancedMesh((() => { /* houppier en lobes : trois masses soudées, bord déchiqueté, plus sombre dessous */ const g = new THREE.IcosahedronGeometry(1, 2), pa = g.attributes.position, v = new THREE.Vector3(), col = [];
@@ -1104,7 +1114,10 @@ function separer() {
    gris : hors de portée ; orange : à portée du laser ; blanc : à portée du poing ; rouge battant : cou découvert et aligné */
 const viseur = document.createElement("div"), crochet = document.createElement("div");
 viseur.className = "viseur"; crochet.className = "crochet"; document.querySelector(".jeu").append(viseur, crochet);
-function majViseur() {
+const ombreM = new THREE.Mesh(geoContact, matContact.clone()); ombreM.renderOrder = 1; scene.add(ombreM);
+function majOmbreM() { if (!M || mode !== "combat") { ombreM.visible = false; return; } const e = (monstre.scale.x || 1) * 34 * (M.type === "colonie" ? 1.6 : 1), a = M.alt || 0;
+  ombreM.visible = M.etat !== "mort" || true; ombreM.position.set(M.pos.x, 0.1, M.pos.z); ombreM.scale.set(e, 1, e * 1.3); ombreM.rotation.y = -(M.cap || 0); ombreM.material.opacity = clamp(1 - a / 60, 0.15, 1); }
+function majViseur() { majOmbreM();
   if (mode !== "combat" || !M || M.etat === "mort") { viseur.style.opacity = crochet.style.opacity = 0; return; }
   const r = canvas.getBoundingClientRect(), c = new THREE.Vector3(); pointFaible.getWorldPosition(c);
   const oeil = new THREE.Vector3(); camera.getWorldPosition(oeil); const d = c.distanceTo(oeil), v = c.clone().project(camera);
