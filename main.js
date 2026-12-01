@@ -16,7 +16,7 @@ const EN = {
   "Sa gorge s'allume en vert.": "Its throat glows green.", "Sa gorge rougeoie.": "Its throat glows red.", "Des arcs courent sur son dos.": "Arcs run along its back.",
   "Son souffle gèle l'air.": "Its breath freezes the air.", "Il se ramasse pour bondir.": "It crouches to leap.", "Il retombe à côté.": "It lands beside you.",
   "Patte arrachée. Elle repousse déjà.": "Leg torn off. It grows back already.", "La patte a repoussé.": "The leg has grown back.", "Retombée sur le monstre.": "You land on the monster.",
-  "+25 % de dégâts par niveau": "+25 % damage per level", "−12 % de chocs par niveau": "−12 % impact per level", "−15 % de chaleur par niveau": "−15 % heat per level",
+  "+25 % de dégâts par niveau": "+25 % damage per level", "Lame": "Blade", "Pilon": "Stomp", "un coup de moins pour la déployer, +8 s": "one hit fewer to deploy it, +8 s", "retombée de saut : dégâts ×2, ×3, ×4 ; le monstre chancelle, cou à découvert": "jump landing: damage ×2, ×3, ×4; the monster staggers, neck exposed", "Retombée : il chancelle, cou à découvert.": "Landing: it staggers, neck exposed.", "−12 % de chocs par niveau": "−12 % impact per level", "−15 % de chaleur par niveau": "−15 % heat per level",
   "+2 tubes, −2 s de rechargement": "+2 tubes, −2 s reload", "−0,8 s de rechargement, +60 m de portée": "−0.8 s reload, +60 m range",
   "QG : hydre à ": "HQ: hydra with ", " têtes.": " heads.", "QG : un squelette. Les flammes des orbites signalent la tête.": "HQ: a skeleton. The flames in its sockets mark the head.",
   "QG : lutteur quadrupède signalé au nord, dans la cité.": "HQ: quadruped wrestler reported north, inside the city.", "QG : nuit ": "HQ: night ", "QG : ": "HQ: ",
@@ -629,7 +629,7 @@ function majSaut(dt) { J.sautCd = Math.max(0, (J.sautCd || 0) - dt); J.gelR = Ma
   if (!(J.sautT > 0)) return; J.sautT -= dt; const s = clamp(1 - J.sautT / 1.6, 0, 1); robot.position.y = 72 * s * (1 - s);
   if (keys.w) robot.position.addScaledVector(avant(), 9 * dt);
   if (J.sautT <= 0) { robot.position.y = 0; J.secousse += 3; Son.impact(); seisPic(90); poussiere(robot.position);
-    if (M && M.etat !== "mort" && Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) < 50) { M.hp -= 160; M.flinch = 1; gel = 0.08; ticket("Retombée sur le monstre."); } } }
+    if (M && M.etat !== "mort" && Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) < 50) { M.hp -= 160 * (1 + prog.amel.pilon); M.flinch = 1; gel = 0.08; plaieVisee(6); if (prog.amel.pilon && M.type !== "volant") { M.etat = "recul"; M.t = Math.max(M.t, 1.5 + prog.amel.pilon); M.faible = Math.max(M.faible, 1.5 + prog.amel.pilon); ticket("Retombée : il chancelle, cou à découvert."); } else ticket("Retombée sur le monstre."); } } }
 /* ================= Kerema, en sourdine (Mauk Tenieb, 29 nov. 2026 : signes 1, 3 et 4) =================
    chevalets de pompage qui hochent la tête sur les boulevards, torchères à l'horizon ; plaque émaillée КЕРЕМА et manomètre K dans la cabine */
 const PETROLE = { chevalets: [], torches: [], k: 0, kAff: -1 };
@@ -816,8 +816,10 @@ let nuitN = 1;
 let mode = "allumage", J, M, tickets = [], seis = [], fissures = [];
 /* points de vie par type, réglés au joueur simulé : volant ×2,5 (19 s → visé 50 s), amphibie et colonie ×1,6 */
 /* progression : stockée dans le navigateur ; chaque victoire offre une amélioration au choix (3 niveaux par système) */
-const AMEL = { poing: ["Poing", "+25 % de dégâts par niveau"], blindage: ["Blindage", "−12 % de chocs par niveau"], refroid: ["Refroidissement", "−15 % de chaleur par niveau"], missiles: ["Missiles", "+2 tubes, −2 s de rechargement"], laser: ["Laser", "−0,8 s de rechargement, +60 m de portée"] };
-let prog = { victoires: 0, amel: { poing: 0, blindage: 0, refroid: 0, missiles: 0, laser: 0 }, parties: [], palmares: [] };
+const AMEL = { poing: ["Poing", "+25 % de dégâts par niveau"], blindage: ["Blindage", "−12 % de chocs par niveau"], refroid: ["Refroidissement", "−15 % de chaleur par niveau"], missiles: ["Missiles", "+2 tubes, −2 s de rechargement"], laser: ["Laser", "−0,8 s de rechargement, +60 m de portée"], lame: ["Lame", "un coup de moins pour la déployer, +8 s"], pilon: ["Pilon", "retombée de saut : dégâts ×2, ×3, ×4 ; le monstre chancelle, cou à découvert"] };
+/* 1er déc. 2026 : lame et pilon s'ajoutent aux offres dès la 5e victoire ; la progression continue au-delà des 15 premiers niveaux */
+const AMEL_TARD = { lame: 5, pilon: 5 };
+let prog = { victoires: 0, amel: { poing: 0, blindage: 0, refroid: 0, missiles: 0, laser: 0, lame: 0, pilon: 0 }, parties: [], palmares: [] };
 try { const p = JSON.parse(localStorage.getItem("cabine-prog") || "null"); if (p) prog = Object.assign(prog, p, { amel: Object.assign(prog.amel, p.amel || {}) }); } catch (e) {}
 const sauver = () => { try { localStorage.setItem("cabine-prog", JSON.stringify(prog)); } catch (e) {} };
 const chaud = v => v * (1 - 0.15 * prog.amel.refroid), bouclier = () => prog.victoires >= 3, nbMis = () => 4 + 2 * prog.amel.missiles;
@@ -1081,7 +1083,7 @@ function resoudreFrappe() {
   else if (angle < 30) { etincelles(cible, 5); ticket("Impact sur le corps."); { const k = 3 / (Math.hypot(M.pos.x - robot.position.x, M.pos.z - robot.position.z) || 1); M.pos.x += (M.pos.x - robot.position.x) * k; M.pos.z += (M.pos.z - robot.position.z) * k; } }
   else { ticket("Coup de biais, il glisse sur la peau."); dg *= 0.4; }
   if (angle >= 18 || M.faible <= 0) gel = Math.max(gel, 0.05);
-  if (J.epee > 0) { dg *= 1.8; etincelles(cible, 12); } else if (angle < 30) { J.coups = (J.coups || 0) + 1; if (J.coups >= 6) { J.epee = 25; J.coups = 0; Son.joue("charge", 1, 0.5); ticket("Lame déployée."); } }
+  if (J.epee > 0) { dg *= 1.8; etincelles(cible, 12); } else if (angle < 30) { J.coups = (J.coups || 0) + 1; if (J.coups >= 6 - prog.amel.lame) { J.epee = 25 + 8 * prog.amel.lame; J.coups = 0; Son.joue("charge", 1, 0.5); ticket("Lame déployée."); } }
   M.hp -= dg; J.eq += 0.1 * (J.ancre ? .3 : 1); if (angle < 30) plaieVisee(dg > 300 ? 7 : 3.5 + Math.random() * 1.5);
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
@@ -1614,7 +1616,7 @@ function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.lase
     + `<span class="${pret ? "" : "e"}">${pi("laser")}${pret ? "" : jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`
     + (J.eau ? "" : `<span class="r">${pi("baril")}</span>`)
     + `<span class="${J.mis ? "" : "e"}">${pi("missile")}${J.mis ? pts(J.mis, nbMis()) : jg(1 - J.misT / (12 - 2 * prog.amel.missiles), "#ffe3a0")}</span>`
-    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / 25, "#ffa726")}</span>` : J.coups ? `<span class="e">${pi("poing")}${pts(J.coups, 6)}</span>` : "")
+    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / (25 + 8 * prog.amel.lame), "#ffa726")}</span>` : J.coups ? `<span class="e">${pi("poing")}${pts(J.coups, 6 - prog.amel.lame)}</span>` : "")
     + (M.faible > 0 ? `<span class="r">${pi("cou")}</span>` : ""); }
 
 /* ================= météo réelle (hors page hébergée) ================= */
@@ -1656,7 +1658,7 @@ const kb = lit => { let r = ""; [[0, 10], [1.5, 9], [3, 7]].forEach(([o, n], y) 
 const FL = { h: "M12 17V7M8 11l4-4 4 4", g: "M17 12H7M11 8l-4 4 4 4", d: "M7 12h10M13 8l4 4-4 4", b: "M12 7v10M8 13l4 4 4-4" };
 const kc = (...ks) => { let x = 0, r = ""; ks.forEach(k => { const w = k === "sp" ? 44 : 22; r += `<rect x="${x + 1}" y="1" width="${w - 2}" height="22" rx="3" fill="#2a241d" stroke="#ffa726" stroke-width="1.4"/>` + (FL[k] ? `<path d="${FL[k]}" transform="translate(${x + w / 2 - 12} 0)" fill="none" stroke="#ffe3a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : k === "sp" ? `<path d="M${x + 12} 13v4h${w - 24}v-4" fill="none" stroke="#ffe3a0" stroke-width="2" stroke-linecap="round"/>` : `<text x="${x + w / 2}" y="17" text-anchor="middle" font-family="'B612 Mono',monospace" font-size="14" font-weight="700" fill="#ffe3a0">${k}</text>`); x += w + 3; }); return `<svg class="kb kc" viewBox="0 0 ${x - 1} 24" aria-hidden="true">${r}</svg>`; };
 const souris = clic => `<svg class="kb" viewBox="0 0 24 24" fill="none" stroke="#6d6457" stroke-width="1.4" aria-hidden="true"><path d="M7 7a5 5 0 0 1 10 0v9a5 5 0 0 1-10 0zM12 2v7M7 9h10"/>${clic ? `<path d="M7 9V7a5 5 0 0 1 5-5v7z" fill="#ffa726" stroke="#ffa726"/>` : `<path d="M2 12h3M19 12h3M12 22v-1" stroke="#ffa726"/>`}</svg>`;
-const etoiles = (score, nuit) => { const k = Math.round(5 * clamp(score / (1000 * (nuit || 1) + 1100), 0, 1)); return `<b class="et">${svgP("etoile", "#ffa726").repeat(k)}${svgP("etoile", "#4a4036").repeat(5 - k)}</b>`; };
+const etoiles = (score, nuit) => { const k = Math.round(5 * clamp(score / (1000 * (nuit || 1) + 1100), 0, 1)); return `<b class="et">${svgP("etoile", "#ffa726").replace('fill="none"', 'fill="#ffa726"').repeat(k)}${svgP("etoile", "#4a4036").repeat(5 - k)}</b>`; };
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
   const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${img ? "" : " ic"}${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15 5h.01M18 8h.01M19 3h.01"/></svg>`}${img ? `<span>${nom}</span>` : ""}</button>`);
@@ -1678,8 +1680,8 @@ function fin(gagne) {
   if (gagne) try { const k = localStorage.getItem("ik.koins"); localStorage.setItem("ik.koins", String(Math.min(99, (k === null ? 3 : +k || 0) + 1))); } catch {}
   const rang = prog.palmares.filter(x => x.score > score).length, entre = rang < 10;
   sauver();
-  const offres = Object.keys(AMEL).filter(k => prog.amel[k] < 3).sort(() => Math.random() - 0.5).slice(0, 3);
-  const pictoA = k => ({ poing: '<rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/>', blindage: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', refroid: '<path d="M12 3v18M5 7l14 10M19 7L5 17"/>', missiles: '<path d="M5 19l9-9M14 10l4-6 2 2-6 4z"/>', laser: '<circle cx="6" cy="12" r="3"/><path d="M9 12h12M17 8l4 4-4 4"/>' })[k];
+  const offres = Object.keys(AMEL).filter(k => prog.amel[k] < 3 && prog.victoires >= (AMEL_TARD[k] || 0)).sort(() => Math.random() - 0.5).slice(0, 3);
+  const pictoA = k => ({ poing: '<rect x="6" y="9" width="12" height="9" rx="3"/><path d="M8 9V6.5a1.5 1.5 0 0 1 3 0V9M11 9V5.5a1.5 1.5 0 0 1 3 0V9M14 9V6.5a1.5 1.5 0 0 1 3 0V9"/>', blindage: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', refroid: `<path d="${PIC.givre}"/>`, missiles: `<path d="${PIC.missile}"/>`, laser: `<path d="${PIC.laser}"/>`, lame: `<path d="${PIC.lame}"/>`, pilon: '<path d="M8 2h6v9l5 3v3H8zM4 21h16M3 18l2 1M21 18l-2 1"/>' })[k];
   const ic = (d, c = "#ffe3a0", t = 22) => `<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`,
     P_ROBOT = '<rect x="8" y="3" width="8" height="6" rx="1"/><path d="M6 9h12v7H6zM9 16v5M15 16v5"/>', P_CROIX = '<path d="M5 5l14 14M19 5L5 19"/>', P_DEBOUT = '<path d="M12 3v18M7 8l5-5 5 5"/>',
     P_TEMPS = '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4"/>', P_STRUCT = '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>', P_ETOILE = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
