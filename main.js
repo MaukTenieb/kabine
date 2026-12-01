@@ -389,15 +389,19 @@ const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpac
 const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
 ecranTdb.position.set(0, -1.62, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
 /* téléphone en portrait : la dalle panoramique se replie en deux rangées (zones 1 à 4 en haut, 5 à 7 en bas), même dessin, mêmes proportions */
-const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = TDB_H * TDB_K; const tgP = tdbP.getContext("2d");
+const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = 2 * TDB_H * TDB_K; const tgP = tdbP.getContext("2d");
 const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorSpace; tTdbP.anisotropy = 8; tTdbP.generateMipmaps = false; tTdbP.minFilter = THREE.LinearFilter;
-const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, EC_H); let tdbPortrait = false;
+const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, 2 * EC_H); let tdbPortrait = false;
 /* pupitre calé en bas du champ de vision, quel que soit le format : il suit le rayon issu de l'œil, à 2,44 m, et reste tourné vers le pilote */
-function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 : 0.27) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.45 : 0.85));
+function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 : 0.27) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.36 : 0.85));
   ecranTdb.position.set(0, 0.12 - 2.44 * Math.sin(th), -0.5 - 2.44 * Math.cos(th)); ecranTdb.rotation.x = -(Math.PI / 2 - th) + 0.24;
   /* replié : la dalle entière tient dans la largeur visible, interrupteurs compris */
   const p0 = innerHeight > innerWidth ? 0.4 : 0.27, hh = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), prof = 2.44 * Math.cos(th - p0);
-  ecranTdb.scale.setScalar(tdbPortrait ? Math.min(1, 0.94 * prof * Math.tan(hh) / (EC_W * TDB_PW / TDB_W / 2 + 0.45)) : 1); }
+  ecranTdb.scale.setScalar(tdbPortrait ? Math.min(1, 0.94 * prof * Math.tan(hh) / (EC_W * TDB_PW / TDB_W / 2 + 0.1)) : 1);
+  /* portrait : le bandeau des armes se cale 8 px au-dessus du bord haut de la dalle, sur tout format */
+  const h = document.getElementById("hud"); if (!h) return; if (!tdbPortrait) { h.style.bottom = ""; return; }
+  ecranTdb.updateMatrixWorld(true); camera.updateMatrixWorld(true); const v = new THREE.Vector3(0, ecranTdb.geometry.parameters.height / 2, 0).applyMatrix4(ecranTdb.matrixWorld).project(camera);
+  const H = canvas.clientHeight || innerHeight, r = canvas.getBoundingClientRect(); h.style.bottom = Math.round(innerHeight - (r.top + (1 - v.y) / 2 * H) + 8) + "px"; }
 function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; ecranTdb.material.map = p ? tTdbP : tTdb; ecranTdb.material.needsUpdate = true;
   ecranTdb.children.forEach(c => { if (c.geometry && c.geometry.type === "PlaneGeometry") c.geometry = ecranTdb.geometry; }); ecranTdb.scale.setScalar(1); }
 { const verre = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
@@ -1693,12 +1697,12 @@ function dessineTdb() {
   { const x = 1660, k = M.hpMax ? clamp(M.hp / M.hpMax, 0, 1) : 1, coul = k < 0.35 ? AV.r : k < 0.6 ? AV.a : AV.v;
     pic("monstre", x + 40, 70, 76, coul, 6); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
     tg.fillStyle = coul; tg.fillRect(x + 92, 40, 280 * k, 60); tg.fillStyle = AV.b; tg.fillRect(x + 88 + 288 * 0.35, 26, 4, 88); }
-  { const x = 1660, w = 380, y = 130, h = 160; tg.strokeStyle = "#13261b"; tg.lineWidth = 1;
+  { const x = 1660, w = 380, y = 130, h = 160; tg.strokeStyle = "#1f3d2b"; tg.lineWidth = 2;
     for (let i = 0; i <= 8; i++) { tg.beginPath(); tg.moveTo(x, y + i * h / 8); tg.lineTo(x + w, y + i * h / 8); tg.stroke(); }
     for (let i = 0; i <= 10; i++) { tg.beginPath(); tg.moveTo(x + i * w / 10, y); tg.lineTo(x + i * w / 10, y + h); tg.stroke(); }
-    tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 3; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
+    tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 6; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
   /* 6. messages : le plus récent en blanc, les autres s'éteignent ; ligne trop longue : défilement sur place */
-  { const now = performance.now(); signesH.forEach((g, i) => { const age = (now - g.t) / 1000; tg.globalAlpha = Math.max(0.18, 1 - i * 0.25 - Math.max(0, age - 6) * 0.1);
+  { const now = performance.now(); signesH.forEach((g, i) => { const age = (now - g.t) / 1000; tg.globalAlpha = Math.max(0.4, 1 - i * 0.2 - Math.max(0, age - 6) * 0.1);
       const t = i ? 92 : 190, x = i ? 2470 : 2220, y = i ? 70 + (i - 1) * 96 : TDB_H / 2; pic(g.k, x, y, t, i ? AV.g : COUL_S[g.c], i ? 5 : 8); }); tg.globalAlpha = 1; }
   /* 7. heure, date, ciel réel du joueur, durée du combat */
   { const now = new Date(), cx = 2715, cy = 160, R = 100, h = now.getHours() % 12 + now.getMinutes() / 60, mi = now.getMinutes() + now.getSeconds() / 60, sec = Math.floor((performance.now() - J.debut) / 1000);
@@ -1709,13 +1713,13 @@ function dessineTdb() {
     tg.strokeStyle = AV.a; tg.lineWidth = 8; tg.beginPath(); tg.arc(cx, cy, R + 14, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sec / 600) * Math.PI * 2); tg.stroke();
     /* calendrier républicain : douze mois en anneau, le mois en cours éclairé, un point pour le jour ; au centre, l'emblème du jour (plante, animal les quintidis, outil les décadis) */
     const rp = repJour(now), rx = 2915, ry = 104, rr = 50;
-    for (let m = 0; m < 12; m++) { tg.strokeStyle = m === rp.m ? AV.c : "#2a3238"; tg.lineWidth = 12; tg.beginPath(); tg.arc(rx, ry, rr, -Math.PI / 2 + m * Math.PI / 6 + 0.04, -Math.PI / 2 + (m + 1) * Math.PI / 6 - 0.04); tg.stroke(); }
+    for (let m = 0; m < 12; m++) { tg.strokeStyle = m === rp.m ? AV.c : "#46525a"; tg.lineWidth = 14; tg.beginPath(); tg.arc(rx, ry, rr, -Math.PI / 2 + m * Math.PI / 6 + 0.04, -Math.PI / 2 + (m + 1) * Math.PI / 6 - 0.04); tg.stroke(); }
     { const a = -Math.PI / 2 + (rp.m + (rp.j - 0.5) / 30) * Math.PI / 6; tg.fillStyle = AV.b; tg.beginPath(); tg.arc(rx + Math.cos(a) * (rr + 16), ry + Math.sin(a) * (rr + 16), 7, 0, 7); tg.fill(); }
     pic(rp.j % 10 === 0 ? "outil" : rp.j % 5 === 0 ? "animal" : "plante", rx, ry, 52, AV.c, 4);
     pic(METEO.k, 2872, 250, 70, AV.b, 6);
     if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(2915, 236, 60, 28); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2918, 239, 54 * clamp((METEO.t + 10) / 50, 0.04, 1), 22); } }
   tTdb.needsUpdate = true;
-  if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H); let dx = 10; for (const [a, b] of [[0, 820], [1260, 1640], [1640, 2060]]) { tgP.drawImage(tdb, a * k, 0, (b - a) * k, TDB_H * k, dx, 0, b - a, TDB_H); dx += b - a; } tTdbP.needsUpdate = true; }
+  if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, 2 * TDB_H); /* deux rangées : zones 1 à 4 en haut, 5 à 7 en bas, centrées ; aucune zone écartée */ tgP.drawImage(tdb, 0, 0, 1640 * k, TDB_H * k, 0, 0, 1640, TDB_H); tgP.drawImage(tdb, 1640 * k, 0, 1432 * k, TDB_H * k, 104, TDB_H, 1432, TDB_H); tTdbP.needsUpdate = true; }
   majHud();
 }
 const hud = $("hud");

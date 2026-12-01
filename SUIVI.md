@@ -53,7 +53,7 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne (1er déc.) : symbole Kerema orthodoxe — le porte-clé du motel d'Insert Koin (quatre signes, tirage partagé « ik.cle » : hasard sans remise par cycles de quatre, jamais deux fois le même de suite) pend à la traverse et se balance avec le robot ; en portrait, sa chaînette s'allonge.
 - En ligne (1er déc.) : le manomètre qui flottait dans la vitre se fixe sur un bras au coin du pupitre, cadran redessiné ; la plaque flottante disparaît.
 - En ligne (1er déc.) : cadrans du pupitre aux traits épaissis (compas, horizon, horloge, jauges). Test 4 à l'aveugle : 54 votes contre 0 ; l'écart sur les cadrans reste faible selon les juges.
-- À faire : cadrans du pupitre plus grands en portrait, horizon, horloge et calendrier rétablis.
+- En ligne (1er déc.) : pupitre en portrait sur deux rangées, sept zones sans exception (horizon, horloge, calendrier et météo rétablis), dalle élargie à toute la largeur, au-dessus des boutons ; bandeau des armes calé par calcul sur le bord haut de la dalle ; sismographe, calendrier et signes anciens plus contrastés.
 
 ## Indicateurs
 

@@ -13,7 +13,7 @@
 :root{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#0b0908;color:#efe4c8;font:17px/1.45 "DM Mono",system-ui,sans-serif;overflow:hidden}::selection{background:#ffa726;color:#0b0908}
-html.ikbar .jeu,html.ikbar .ecran{bottom:44px!important}html.ikbar #hud{bottom:calc((100dvh - 44px)*.31 + 50px)}@media (pointer:coarse) and (orientation:portrait){html.ikbar #hud{bottom:calc((100dvh - 44px)*.45 + 48px)}}
+html.ikbar .jeu,html.ikbar .ecran{bottom:44px!important}html.ikbar #hud{bottom:calc((100dvh - 44px)*.31 + 50px)}@media (pointer:coarse) and (orientation:portrait){html.ikbar #hud{bottom:calc((100dvh - 44px)*.49 + 12px)}}
 /* skill mobile-native : zéro flash au toucher, zéro rebond de page, zéro sélection des commandes, clic immédiat */
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}body{overscroll-behavior:none}button,[data-k],.ennemi,summary{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}input{font-size:16px}
 button{transition:transform 100ms ease-out,filter 100ms}button:active{transform:scale(.97);filter:brightness(1.15)}@media (prefers-reduced-motion:reduce){button:active{transform:none}}
@@ -32,7 +32,7 @@ button{transition:transform 100ms ease-out,filter 100ms}button:active{transform:
 #hud{position:fixed;left:50%;bottom:calc(31% + 6px);transform:translateX(-50%);display:flex;align-items:center;gap:1.2em;z-index:1;pointer-events:none;font:clamp(12px,1.5vw,18px)/1 'Press Start 2P',monospace;background:rgba(11,9,8,.6);padding:.45em .9em;border-radius:6px;color:#ffe3a0;text-shadow:0 1px 2px rgba(0,0,0,.85);letter-spacing:.02em;white-space:nowrap}
 #hud .a{color:#ffa726;text-shadow:0 1px 2px rgba(0,0,0,.85)}#hud .r{color:#ff4636;text-shadow:0 1px 2px rgba(0,0,0,.85)}#hud .e{opacity:.4}#hud span{display:inline-flex;align-items:center;gap:.4em}
 @media (pointer:coarse) and (orientation:landscape){.pad{bottom:auto;top:42%;transform:translateY(-50%)}}
-@media (pointer:coarse) and (orientation:portrait){#hud{bottom:calc(45% + 4px)}}
+@media (pointer:coarse) and (orientation:portrait){#hud{bottom:calc(51% + 6px)}}
 .ecran{position:fixed;inset:0;display:grid;place-items:center;background:rgba(11,9,8,.7);padding:18px;overflow:auto;z-index:3}
 .ecran[hidden]{display:none}
 .ecran.titre{background:linear-gradient(rgba(11,9,8,.38),rgba(11,9,8,.7)),url(img/titre.jpg) center/cover}
