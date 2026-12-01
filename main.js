@@ -102,7 +102,8 @@ const scene = new THREE.Scene();
 const sceneCab = new THREE.Scene(); const racineCab = new THREE.Group(); racineCab.matrixAutoUpdate = false; sceneCab.add(racineCab);
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 4000);
 const tactile = matchMedia("(pointer:coarse)").matches;
-const composer = new EffectComposer(renderer);
+/* 1er déc. 2026 : la chaîne d'effets dessine dans des images intermédiaires sans anticrénelage (l'option antialias du moteur n'y vaut rien) : multi-échantillonnage ×4 */
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), tactile ? 0.5 : 0.65, 0.5, 0.96);
 /* occlusion ambiante (GTAO) : contact des pieds au sol, plis de peau, recoins de la cabine — sur ordinateur seulement */
@@ -393,10 +394,12 @@ const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_P
 const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorSpace; tTdbP.anisotropy = 8; tTdbP.generateMipmaps = false; tTdbP.minFilter = THREE.LinearFilter;
 const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, 2 * EC_H); let tdbPortrait = false;
 /* pupitre calé en bas du champ de vision, quel que soit le format : il suit le rayon issu de l'œil, à 2,44 m, et reste tourné vers le pilote */
-function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 : 0.27) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.36 : 0.85));
+/* regard par défaut sous l'horizon (rad) ; 1er déc. 2026 : abaissé avec le pupitre, qui garde sa place à l'écran — la fenêtre montre le monstre jusqu'aux pieds à courte portée */
+const REG_P = 0.6, REG_L = 0.34;
+function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? REG_P : REG_L) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.42 : 0.85));
   ecranTdb.position.set(0, 0.12 - 2.44 * Math.sin(th), -0.5 - 2.44 * Math.cos(th)); ecranTdb.rotation.x = -(Math.PI / 2 - th) + 0.24;
   /* replié : la dalle entière tient dans la largeur visible, interrupteurs compris */
-  const p0 = innerHeight > innerWidth ? 0.4 : 0.27, hh = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), prof = 2.44 * Math.cos(th - p0);
+  const p0 = innerHeight > innerWidth ? REG_P : REG_L, hh = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), prof = 2.44 * Math.cos(th - p0);
   ecranTdb.scale.setScalar(tdbPortrait ? Math.min(1, 0.94 * prof * Math.tan(hh) / (EC_W * TDB_PW / TDB_W / 2 + 0.1)) : 1);
   /* portrait : le bandeau des armes se cale 8 px au-dessus du bord haut de la dalle, sur tout format */
   const h = document.getElementById("hud"); if (!h) return; if (!tdbPortrait) { h.style.bottom = ""; return; }
@@ -743,7 +746,7 @@ function tirerCle() { let s = null; try { s = JSON.parse(localStorage.getItem("i
   try { localStorage.setItem("ik.cle", JSON.stringify(s)); } catch (e) {} return n; }
 { const src = `../insertkoin/kave/a/porte-cle${MOTK[tirerCle()]}.webp`;
   const tC = new THREE.TextureLoader().load(src); tC.colorSpace = THREE.SRGBColorSpace; tC.anisotropy = 8;
-  const H = 0.56, W = H * 251 / 863, cle = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, -H / 2 - 0.09, 0), new THREE.MeshStandardMaterial({ map: tC, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.25 }));
+  const H = 0.56, W = H * 251 / 863, cle = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, -H / 2 - 0.09, 0), new THREE.MeshStandardMaterial({ map: tC, alphaTest: 0.5, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.25 }));
   const crochet = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6).translate(0, -0.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a3631, metalness: 0.8, roughness: 0.4 }));
   crochet.position.y = 0.03; crochet.scale.y = 0.13; const pend = new THREE.Group(); pend.add(cle, crochet); pend.position.set(-0.9, HH - 0.03, ZF + 0.45); pend.userData.y0 = pend.position.y; hautCab.push(pend); cab.add(pend);
   cle.castShadow = true; PETROLE.pend = { cle, crochet, g: pend, a: 0, v: 0, b: 0, vb: 0, c0: null, p0: null };
@@ -759,7 +762,7 @@ function placeKerema(asp) { if (!PETROLE.pend) return; const p = ecranTdb.geomet
   PETROLE.mano.position.set(x, y, 0.02); PETROLE.bague.position.set(x, y, 0.02); PETROLE.bras.position.set(x, p.height / 2 + 0.04, 0.012);
   const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * asp), d = 0.5 - (ZF + 0.45); PETROLE.pend.g.position.x = -Math.min(1.1, (asp < 1.25 ? 0.36 : 0.55) * d * Math.tan(hf));
   /* portrait : la traverse remonte hors champ, la chaînette s'allonge d'autant et le porte-clé reste à hauteur d'œil */
-  const ext = asp < 1.25 ? 0.72 : 0; PETROLE.pend.cle.position.y = -ext; PETROLE.pend.crochet.scale.y = 0.13 + ext; }
+  const ext = asp < 1.25 ? 1.05 : 0; PETROLE.pend.cle.position.y = -ext; PETROLE.pend.crochet.scale.y = 0.13 + ext; }
 function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k, c = 128;
   g.clearRect(0, 0, 256, 256); g.fillStyle = "#efe6cc"; g.beginPath(); g.arc(c, c, 126, 0, 7); g.fill();
   g.strokeStyle = "#b23a2a"; g.lineWidth = 14; g.beginPath(); g.arc(c, c, 96, Math.PI * 0.75 + 0.8 * Math.PI * 1.5, Math.PI * 2.25); g.stroke();
@@ -1054,7 +1057,7 @@ function appliqueForme(f, type) {
 function nouveau() {
   effacePlaies();
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
-  J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -0.4 : -0.27, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
+  J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -REG_P : -REG_L, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
         pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: nbMis(), misT: 0, sautT: 0, sautCd: 0, gelR: 0 }; robot.position.y = 0; ogives.forEach(o => o.visible = true);
   { const bg = document.querySelector('[data-k="garde"]'); if (bg) bg.hidden = !bouclier(); }
   const type = ["lutteur", "colosse", "volant", "amphibie", "colonie"][(nuitN - 1) % 5], colosse = type === "colosse", volant = type === "volant";
@@ -1422,7 +1425,7 @@ function majManette(dt) {
   const [lx, ly] = zoneMorte(p.axes[0] || 0, p.axes[1] || 0), [rx, ry] = zoneMorte(p.axes[2] || 0, p.axes[3] || 0);
   const etat = { frappe: b(7) || b(0), laser: b(6) || b(2), vannes: b(3), missile: b(11) || b(9), garde: b(10), w: ly < -0.5 || b(12), saut: b(1), s: ly > 0.7 || b(13), q: lx < -0.7 || b(4) || b(14), d: lx > 0.7 || b(5) || b(15) };
   for (const k in etat) { if (etat[k] && !padAvant[k]) { dernierAppareil = "manette"; appui(k); } else if (!etat[k] && padAvant[k]) relache(k); padAvant[k] = etat[k]; }
-  if (rx || ry) { dernierAppareil = "manette"; J.lacet = clamp(J.lacet - rx * 2.4 * dt, -1.25, 1.25); J.tangage = clamp(J.tangage - ry * 1.8 * dt, -0.9, 0.5); }
+  if (rx || ry) { dernierAppareil = "manette"; J.lacet = clamp(J.lacet - rx * 2.4 * dt, -1.25, 1.25); J.tangage = clamp(J.tangage - ry * 1.8 * dt, -0.9, 0.5); if (ry) J.regardT = performance.now(); }
 }
 addEventListener("blur", () => Object.keys(keys).forEach(k => keys[k] = false));
 /* regard : souris verrouillée sur ordinateur, glisser au doigt */
@@ -1442,7 +1445,7 @@ addEventListener("pointermove", e => {
   if (!J) return;
   if (document.pointerLockElement === canvas) { if (Math.abs(e.movementX) > 150 || Math.abs(e.movementY) > 150) return; J.lacet -= e.movementX * 0.0022; J.tangage -= e.movementY * 0.0022; }
   else if (glisse && e.pointerId === glisse.id) { J.lacet -= (e.clientX - glisse.x) * 0.005; J.tangage -= (e.clientY - glisse.y) * 0.005; glisse.x = e.clientX; glisse.y = e.clientY; }
-  J.lacet = clamp(J.lacet, -1.25, 1.25); J.tangage = clamp(J.tangage, -0.9, 0.5);
+  J.lacet = clamp(J.lacet, -1.25, 1.25); J.tangage = clamp(J.tangage, -0.9, 0.5); J.regardT = performance.now();
 });
 document.querySelectorAll(".pad button").forEach(b => {
   const k = b.dataset.k;
@@ -1495,7 +1498,7 @@ function blesser(f) {
 const OFFSPRING = [["Flare Jackal", "BakuPotamia × Shell"], ["Shadow Refinery", "BarbaCarcosa × Exxon"], ["Neon Slicer", "Interzone × Mobil"], ["Rooted Tanker", "Masko-gonian Bull × Chevron"], ["Venom Ledger", "Poisoned Bedtime Story × Texaco"], ["Crude Stinger", "BakuPotamia × Gulf"], ["Dual Seep", "BarbaCarcosa × BP"],
   ["Cycle Burner", "BakuPotamia × The Wheel of Fortune"], ["Shadow Tyrant", "BarbaCarcosa × The Emperor"], ["Neon Ruin", "Interzone × The Tower"], ["Masked Charioteer", "Masko-gonian Bull × The Chariot"], ["Labyrinthine Preacher", "Poisoned Bedtime Story × The Pope"],
   ["Iron Restraint", "BakuPotamia × Gevurah"], ["Spectral Sovereign", "BarbaCarcosa × Malkuth"], ["Chaotic Orator", "Interzone × Hod"], ["Generative Titan", "Masko-gonian Bull × Chesed"], ["Shadowed Sage", "Poisoned Bedtime Story × Chokhmah"]];
-const posTete = new THREE.Vector3(), essaim = [];
+const posTete = new THREE.Vector3(), essaim = [], _oeilV = new THREE.Vector3(), _teteV = new THREE.Vector3();
 function majEssaim(dt) {
   const mort = M.etat === "mort", rapide = 1 + (nuitN - 1) * 0.08; let actif = essaim.some(e => e.etat === "menace" || e.etat === "charge");
   essaim.forEach((e, i) => {
@@ -1896,8 +1899,9 @@ function boucle(t) {
     /* budget 16,7 ms : on coupe d'abord l'occlusion ambiante (la passe la plus chère sur puce intégrée), puis on baisse la définition */
     if (moyDt > 1 / 45 && aoPass && aoPass.enabled) { aoPass.enabled = false; moyDt = 1 / 55; }
     /* mode léger, une seule fois : si la définition touche déjà son plancher et que l'image reste lente (carte graphique intégrée), on coupe le halo lumineux et l'ombre de la cabine, et on abaisse le plancher */
-    else if (moyDt > 1 / 30 && pr <= 0.61 && !modeLeger) { modeLeger = true; bloom.enabled = false; soleilCab.castShadow = false; soleil.shadow.mapSize.set(512, 512); soleil.shadow.map?.dispose(); soleil.shadow.map = null; renderer.setPixelRatio(0.5); taille(); moyDt = 1 / 40; }
-    const npr = moyDt > 1 / 45 ? Math.max(modeLeger ? 0.5 : 0.6, pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); taille(); } }
+    /* 1er déc. 2026 : la définition sous 1 crénelait tout ; le mode léger passe avant, et le plancher remonte à 0,7 */
+    else if (moyDt > 1 / 40 && pr <= Math.min(1, max) + 0.01 && !modeLeger) { modeLeger = true; bloom.enabled = false; soleilCab.castShadow = false; soleil.shadow.mapSize.set(512, 512); soleil.shadow.map?.dispose(); soleil.shadow.map = null; moyDt = 1 / 50; }
+    const npr = moyDt > 1 / 45 ? Math.max(Math.min(max, modeLeger ? 0.7 : 1), pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); taille(); } }
   if (ralenti > 0) ralenti -= dtr;
   let dt = dtr * (ralenti > 0 ? 0.3 : 1); if (gel > 0) { gel -= dtr; dt = 0; }
   try {

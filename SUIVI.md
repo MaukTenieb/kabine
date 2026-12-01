@@ -48,7 +48,8 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - À faire (gravité 4) : façades photographiques sur les blocs gris du premier plan, équipements sur les toits.
 - Écarté par Mauk Tenieb : un monstre et un quartier propres à chaque combat.
 - À faire (gravité 3) : grands plis et zones humides sur la peau du monstre ; tête lisible à 240 m.
-- À faire (gravité 3) : regard par défaut plus bas de 4 à 6°, pieds du monstre visibles jusqu'à 70 m.
+- En ligne (1er déc.) : regard par défaut et pupitre abaissés ensemble (portrait 0,6 rad, paysage 0,34 rad) ; le pupitre garde sa place à l'écran, la fenêtre montre le monstre jusqu'aux pieds. Leçon : le pupitre est fixé dans la cabine, il masque toujours la même tranche d'angle ; incliner la vue seule ne révèle rien.
+- En ligne (1er déc.) : anticrénelage MSAA ×4 dans la chaîne d'effets (l'option du moteur n'y agissait pas) ; contour du porte-clé lissé ; plancher de définition remonté de 0,5 à 0,7, le mode léger (halo et ombres fines coupés) passe avant toute baisse sous 1.
 - À vérifier : objet vert qui traverse le toit d'un bloc à droite.
 - En ligne (1er déc.) : symbole Kerema orthodoxe — le porte-clé du motel d'Insert Koin (quatre signes, tirage partagé « ik.cle » : hasard sans remise par cycles de quatre, jamais deux fois le même de suite) pend à la traverse et se balance avec le robot ; en portrait, sa chaînette s'allonge.
 - En ligne (1er déc.) : le manomètre qui flottait dans la vitre se fixe sur un bras au coin du pupitre, cadran redessiné ; la plaque flottante disparaît.
