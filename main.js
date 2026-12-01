@@ -821,7 +821,9 @@ let prog = { victoires: 0, amel: { poing: 0, blindage: 0, refroid: 0, missiles: 
 try { const p = JSON.parse(localStorage.getItem("cabine-prog") || "null"); if (p) prog = Object.assign(prog, p, { amel: Object.assign(prog.amel, p.amel || {}) }); } catch (e) {}
 const sauver = () => { try { localStorage.setItem("cabine-prog", JSON.stringify(prog)); } catch (e) {} };
 const chaud = v => v * (1 - 0.15 * prog.amel.refroid), bouclier = () => prog.victoires >= 3, nbMis = () => 4 + 2 * prog.amel.missiles;
-const PV = { lutteur: 1, colosse: 0.9, volant: 2.5, amphibie: 1.4, colonie: 3 };
+/* 1er déc. 2026 — courbe régulière : PV de base ×1,12 par nuit, dégâts ×1,07, vitesse +8 % (plafond ×1,8) ; coefficients de type calés pour qu'après les correctifs de volant (×0,65), amphibie (×0,6) et colonie (×0,25) chaque type pèse 1 à 1,05 : la difficulté du volant vient de son vol, plus de ses PV */
+const PV = { lutteur: 1, colosse: 1.05, volant: 1.6, amphibie: 1.7, colonie: 4.2 };
+const DIFF = n => Math.pow(1.12, n - 1), DIFF_DG = n => Math.pow(1.07, n - 1), DIFF_VIT = n => Math.min(1.8, 1 + (n - 1) * 0.08);
 /* hydre : cous supplémentaires en tube, tête clonée, nombre tiré entre 2 et 6 */
 const tetesHydre = [];
 function prepareHydre() { if (tetesHydre.length) return;
@@ -907,6 +909,7 @@ function appliqueForme(f, type) {
   wyrmActif(f === "wyrm");
 }
 function nouveau() {
+  effacePlaies();
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
   J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -0.4 : -0.27, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
         pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: nbMis(), misT: 0, sautT: 0, sautCd: 0, gelR: 0 }; robot.position.y = 0; ogives.forEach(o => o.visible = true);
@@ -920,7 +923,7 @@ function nouveau() {
   const forme = choixForme && FORMES.find(e => e[0] === choixForme)[2] === type ? choixForme : choix === "partie" || choix === "aleatoire" ? (() => { const alt = FORMES.filter(e => e[2] === type).map(e => e[0]); return alt.length && Math.random() < 0.6 ? alt[Math.floor(Math.random() * alt.length)] : type; })() : type;
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
   appliqueForme(forme, type);
-  M = { forme, type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -400), cap: 0, hp: (4800 + (nuitN - 1) * 1400) * PV[type], hpMax: (4800 + (nuitN - 1) * 1400) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
+  M = { forme, type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -250), cap: 0, hp: 4800 * DIFF(nuitN) * PV[type], hpMax: 4800 * DIFF(nuitN) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
   essaim.forEach(e => e.g.visible = false); modeleSculpte(forme); pouvoirs(forme); { const o = LORE[forme] || LORE[type]; M.nom = o[0]; M.filiation = o[1]; }
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
@@ -946,13 +949,13 @@ function annonceNom(n, f) { let e = document.getElementById("nomM"); if (!e) { e
 const PIC = {
   loin: "M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4", cou: "M12 5a7 7 0 1 0 0 14a7 7 0 1 0 0-14M12 1v6M12 17v6M1 12h6M17 12h6",
   corps: "M12 2l2.5 6.5L21 7l-4.5 5L21 17l-6.5-1.5L12 22l-2.5-6.5L3 17l4.5-5L3 7l6.5 1.5z", recule: "M12 3v17M6 14l6 6 6-6", cote: "M3 12h17M14 6l6 6-6 6",
-  charge: "M5 4l7 7 7-7M5 12l7 7 7-7", saut: "M4 20h16M7 16c2-8 8-8 10 0M12 4v6M9 7l3-3 3 3", avance: "M12 20V5M6 11l6-6 6 6", vapeur: "M8 21c0-3 3-3 3-6s-3-3-3-6M14 21c0-3 3-3 3-6s-3-3-3-6M18 6c0-1.5 1.5-1.5 1.5-3",
+  charge: "M5 4l7 7 7-7M5 12l7 7 7-7", saut: "M4 21h16M12 17V4M7 9l5-5 5 5", avance: "M12 20V5M6 11l6-6 6 6", vapeur: "M8 21c0-3 3-3 3-6s-3-3-3-6M14 21c0-3 3-3 3-6s-3-3-3-6M18 6c0-1.5 1.5-1.5 1.5-3",
   pus: "M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12M10 15h.01M14 17h.01", givre: "M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2 3-2M9 20l3-2 3 2",
   elec: "M13 2L4 14h7l-1 8 9-12h-7z", feu: "M12 2c5 5 7 9 4 14a5 5 0 0 1-8 0c-3-5-1-9 4-14z", choc: "M3 3l6 5-3 4 6 3-2 6M21 3l-5 6 4 3-6 2 2 7",
   patte: "M10 2v7l-3 5v8M14 2v7l1 3M17 15l1 7M14 13l4-2", repousse: "M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5M12 8v4l3 2",
   saisie: "M6 11V6a1.5 1.5 0 0 1 3 0v5M9 10V4a1.5 1.5 0 0 1 3 0v6M12 10V5a1.5 1.5 0 0 1 3 0v6M15 11V7a1.5 1.5 0 0 1 3 0v7a7 7 0 0 1-7 7h-1a6 6 0 0 1-5-3l-2-4a1.5 1.5 0 0 1 2.5-1.5L6 15",
-  lame: "M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2", missile: "M5 19l9-9M14 10l4-6 2 2-6 4zM4 14l2 2M8 18l2 2",
-  laser: "M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M9 12h12M17 8l4 4-4 4", abattu: "M4 4l16 16M20 4L4 20", baril: "M6 4h12v16H6zM6 9h12M6 15h12",
+  lame: "M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2", missile: "M12 2c3 3 4 7 4 11l-4 4-4-4c0-4 1-8 4-11zM8 13l-3 3v3l3-2M16 13l3 3v3l-3-2M10 20l2 2 2-2",
+  laser: "M3 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0M5 6v2.5M5 15.5V18M2 9l1.5 1.5M2 15l1.5-1.5M8 9l-1.5 1.5M8 15l-1.5-1.5M9 12h13", esquive: "M2 12h7M2 12l3-3M2 12l3 3M22 12h-7M22 12l-3-3M22 12l-3 3M12 5v14", attends: "M9 5v14M15 5v14", abattu: "M4 4l16 16M20 4L4 20", baril: "M6 4h12v16H6zM6 9h12M6 15h12",
   garde: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z", radio: "M12 13v8M8 21h8M5.6 6.6a9 9 0 0 0 0 12.7M18.4 6.6a9 9 0 0 1 0 12.7M8.5 9.5a5 5 0 0 0 0 7M15.5 9.5a5 5 0 0 1 0 7",
   feinte: "M4 18c4-12 8 4 12-8l4-4M16 6h4v4", air: "M12 3v10M8 7l4-4 4 4M3 18c3-2 6 2 9 0s6 2 9 0", chute: "M8 3h8v6H8zM5 13l14 6M7 21h10",
   surchauffe: "M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM19 3v6M19 12v.01", releve: "M12 21V8M7 13l5-5 5 5M8 3h8", cautere: "M12 2c5 5 7 9 4 14a5 5 0 0 1-8 0c-3-5-1-9 4-14zM6 22h12",
@@ -964,17 +967,20 @@ const PIC = {
   orage: "M7 14h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 14zM12 14l-2 4h4l-2 4", lune: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   coupe: "M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8", etoile: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z",
   souris: "M8 6a4 4 0 0 1 8 0v10a4 4 0 0 1-8 0zM12 2v6", glisse: "M9 11V5a2 2 0 0 1 4 0v6l4 1c1.5.4 2 1.6 2 3l-1 6H9l-4-5 1.5-1.5L9 16M3 4h4M3 4l2-2M3 4l2 2",
-  cabine: "M3 7c3-3 15-3 18 0l-2 9c-4 2-10 2-14 0zM7 8l1 6M17 8l-1 6"
+  cabine: "M3 7c3-3 15-3 18 0l-2 9c-4 2-10 2-14 0zM7 8l1 6M17 8l-1 6", monstre: "M6 3l2 6M18 3l-2 6M5 11c0-2 3-3 7-3s7 1 7 3v4c0 3-3 6-7 6s-7-3-7-6zM9.5 13h.01M14.5 13h.01M10 18h4"
 };
 /* chaque message du jeu devient un signe sur la vitre : rouge = danger, ambre = ouverture, blanc = état */
-const SIGNES = [[/trop loin/, "loin", "b"], [/^QG/, "radio", "b"], [/cou à découvert|cou offert|cou s'abaisse|lâche prise|Impact sur le cou|Laser au cou/, "cou", "a"], [/[Pp]atte brisée|Impact sur la patte/, "patte", "a"], [/Patte arrachée|patte a repoussé|cou repousse/, "repousse", "r"],
-  [/cautéris/, "cautere", "a"], [/agrippe/, "saisie", "r"], [/Prise desserrée/, "saisie", "a"], [/Lame/, "lame", "a"], [/issile/, "missile", "b"], [/s'effondre|abattue/, "abattu", "a"], [/Réserve/, "baril", "r"], [/garde|Bouclier/, "garde", "b"], [/Feinte/, "feinte", "r"],
-  [/En l'air/, "air", "b"], [/Chute/, "chute", "r"], [/relevé/, "releve", "b"], [/Surchauffe|Brûlure/, "surchauffe", "r"], [/[Pp]us|gorge s'allume en vert/, "pus", "r"], [/[Gg]ivre|gèle/, "givre", "r"], [/Décharge|Arcs/, "elec", "r"], [/rougeoie/, "feu", "r"],
-  [/Laser|faisceau/, "laser", "b"], [/Vapeur|Vannes/, "vapeur", "b"], [/[Rr]ecule|Recul/, "recule", "r"], [/pas de côté|bouillonne/, "cote", "r"], [/[Cc]harge|bondir|ramasse|pique|se dresse/, "charge", "r"], [/Impact :|gueule claque|Coup de queue|serres|Retombée/, "choc", "r"], [/Impact sur le corps|biais|glisse|frôle|côté|vide|manque|s'éteint|retombe/, "corps", "b"]];
+const SIGNES = [[/trop loin/, "avance", "b"], [/^QG/, "radio", "b"], [/cou à découvert|cou offert|cou s'abaisse|lâche prise|Impact sur le cou|Laser au cou/, "cou", "a"], [/[Pp]atte brisée|Impact sur la patte/, "patte", "a"], [/Patte arrachée|patte a repoussé|cou repousse/, "repousse", "r"],
+  [/cautéris/, "cautere", "a"], [/agrippe/, "poing", "r"], [/Prise desserrée/, "saisie", "a"], [/Lame/, "lame", "a"], [/issile/, "missile", "b"], [/s'effondre|abattue/, "abattu", "a"], [/Réserve/, "baril", "r"], [/garde|Bouclier/, "garde", "b"], [/Feinte/, "attends", "a"],
+  [/En l'air/, "air", "b"], [/Chute/, "chute", "r"], [/relevé/, "releve", "b"], [/Surchauffe/, "vapeur", "r"], [/Brûlure/, "surchauffe", "r"], [/[Pp]us|gorge s'allume en vert/, "pus", "r"], [/[Gg]ivre|gèle/, "givre", "r"], [/Décharge|Arcs/, "elec", "r"], [/rougeoie/, "feu", "r"],
+  [/Laser|faisceau/, "laser", "b"], [/Vapeur|Vannes/, "vapeur", "b"], [/[Rr]ecule|Recul/, "recule", "r"], [/pas de côté|bouillonne/, "esquive", "r"], [/[Cc]harge|bondir|ramasse|pique|se dresse/, "esquive", "r"], [/Impact :|gueule claque|Coup de queue|serres|Retombée/, "choc", "r"], [/Impact sur le corps|biais|glisse|frôle|côté|vide|manque|s'éteint|retombe/, "corps", "b"]];
 const COUL_S = { r: "#ff4636", a: "#ffa726", b: "#e9edf0" }, signesH = [];
 const svgP = (k, c = "currentColor", w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
+/* 1er déc. 2026 : sur la vitre, seulement le geste à faire tout de suite (esquive, recul, poing, vannes) et l'ouverture du cou ; tout le reste s'affiche au pupitre */
+const VITRE_S = new Set(["esquive", "recule", "poing", "vapeur", "cou"]);
 function signe(t) { const e = SIGNES.find(([re]) => re.test(t)); if (!e) return; const [, k, c] = e;
   if (signesH[0] && signesH[0].k === k && performance.now() - signesH[0].t < 900) return; signesH.unshift({ k, c, t: performance.now() }); signesH.length = Math.min(signesH.length, 4);
+  if (!VITRE_S.has(k) || c === "b") return;
   let el = document.getElementById("signe"); if (!el) { el = document.createElement("div"); el.id = "signe"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
   el.innerHTML = svgP(k, COUL_S[c], 2.2); el.classList.remove("vu"); void el.offsetWidth; el.classList.add("vu"); }
 function ticket(t) { signe(t); if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
@@ -1076,7 +1082,7 @@ function resoudreFrappe() {
   else { ticket("Coup de biais, il glisse sur la peau."); dg *= 0.4; }
   if (angle >= 18 || M.faible <= 0) gel = Math.max(gel, 0.05);
   if (J.epee > 0) { dg *= 1.8; etincelles(cible, 12); } else if (angle < 30) { J.coups = (J.coups || 0) + 1; if (J.coups >= 6) { J.epee = 25; J.coups = 0; Son.joue("charge", 1, 0.5); ticket("Lame déployée."); } }
-  M.hp -= dg; J.eq += 0.1 * (J.ancre ? .3 : 1);
+  M.hp -= dg; J.eq += 0.1 * (J.ancre ? .3 : 1); if (angle < 30) plaieVisee(dg > 300 ? 7 : 3.5 + Math.random() * 1.5);
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
 }
@@ -1113,6 +1119,22 @@ const brulures = [];
 function bruler(p, surMonstre) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tBrulure, color: teinteLaser.clone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(7 + Math.random() * 5);
   if (surMonstre) { sp.position.copy(p); monstre.worldToLocal(sp.position); sp.scale.divideScalar(monstre.scale.x || 1); monstre.add(sp); } else { sp.position.copy(p); sp.position.y += 0.5; scene.add(sp); }
   brulures.push({ sp, t: 0 }); if (brulures.length > 60) { const b = brulures.shift(); b.sp.parent?.remove(b.sp); b.sp.material.dispose(); } }
+/* 1er déc. 2026 — plaies : chaque coup laisse une marque à l'endroit exact de l'impact, sur la surface réelle du modèle (rayon tiré depuis l'œil ou le missile) ;
+   elles restent jusqu'à la fin du combat : on lit l'usure du monstre sur son corps. Poing et missile : chair ouverte ; laser : peau carbonisée */
+const tPlaie = [0, 1].map(k => new THREE.CanvasTexture(toile(128, 128, (g, w) => { const c = w / 2, blob = (r, a0) => { g.beginPath(); for (let i = 0; i <= 18; i++) { const a = i / 18 * 6.283, rr = r * (0.7 + Math.random() * 0.45) * (1 + 0.5 * Math.abs(Math.cos(a + a0))); g.lineTo(c + Math.cos(a) * rr, c + Math.sin(a) * rr * 0.62); } g.closePath(); g.fill(); }, a0 = Math.random() * 3;
+  g.fillStyle = k ? "rgba(26,18,12,.9)" : "rgba(52,8,6,.92)"; blob(w * 0.3, a0);
+  g.fillStyle = k ? "rgba(8,6,5,.95)" : "rgba(96,12,9,.95)"; blob(w * 0.19, a0);
+  g.fillStyle = k ? "rgba(90,40,14,.8)" : "rgba(14,2,2,1)"; blob(w * 0.08, a0);
+  if (!k) { g.fillStyle = "rgba(255,215,200,.6)"; g.beginPath(); g.ellipse(c - w * 0.07, c - w * 0.05, w * 0.025, w * 0.008, -0.5, 0, 7); g.fill(); } })));
+const plaies = [], rcM = new THREE.Raycaster(), visM = [];
+function surfaceMonstre(o, dir) { visM.length = 0; monstre.updateMatrixWorld(true); monstre.traverseVisible(x => { if ((x.isMesh || x.isSkinnedMesh) && !x.isSprite && !x.userData.plaie) visM.push(x); });
+  rcM.set(o, dir.clone().normalize()); rcM.far = 900; try { const h = rcM.intersectObjects(visM, false)[0]; return h ? h.point : null; } catch (e) { return null; } }
+function plaie(p, taille, brule) { if (!p || !M) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tPlaie[brule ? 1 : 0], transparent: true, depthWrite: false, rotation: Math.random() * 6.3, fog: true }));
+  sp.userData.plaie = true; const oeil = new THREE.Vector3(); camera.getWorldPosition(oeil); sp.position.copy(p).add(new THREE.Vector3((Math.random() - .5) * taille, (Math.random() - .5) * taille * 0.7, (Math.random() - .5) * taille)).lerp(oeil, 0.9 / Math.max(1, p.distanceTo(oeil)));
+  monstre.worldToLocal(sp.position); const e = monstre.scale.x || 1; sp.scale.set(taille / e, taille * (0.6 + Math.random() * 0.3) / e, 1); monstre.add(sp); plaies.push(sp);
+  if (plaies.length > 40) { const v = plaies.shift(); v.parent?.remove(v); v.material.dispose(); } }
+function effacePlaies() { plaies.forEach(v => { v.parent?.remove(v); v.material.dispose(); }); plaies.length = 0; }
+function plaieVisee(taille, brule) { const o = new THREE.Vector3(), d = new THREE.Vector3(); camera.getWorldPosition(o); camera.getWorldDirection(d); plaie(surfaceMonstre(o, d), taille, brule); }
 function majBrulures(dt) { for (let i = brulures.length - 1; i >= 0; i--) { const b = brulures[i]; b.t += dt; b.sp.material.opacity = Math.max(0, 1 - b.t / 4) ** 1.5; if (b.t > 4) { b.sp.parent?.remove(b.sp); b.sp.material.dispose(); brulures.splice(i, 1); } } }
 const lueurImpact = new THREE.PointLight(0xff6a2a, 0, 90, 1.6); scene.add(lueurImpact);
 const laserDe = new THREE.Vector3(), laserA = new THREE.Vector3();
@@ -1148,7 +1170,7 @@ function testeLaser(dernier) {
   if (d < LASER.portee && a < Math.atan(5 * ech / d) * 57.3 + 1) { dg = M.faible > 0 ? 320 : 120; if (M.plaie) { M.plaie = null; ticket("Plaie cautérisée."); } if (M.faible > 0) { gel = 0.08; M.flinch = 1; } ticket(M.faible > 0 ? "Laser au cou." : "Laser sur la gorge : il encaisse."); }
   else if (dc < LASER.portee && ac < Math.atan(16 * ech / dc) * 57.3) { dg = 60; cible.copy(centre); ticket("Laser sur le corps."); }
   if (!dg) { if (dernier) ticket(d > LASER.portee ? "Le faisceau se perd." : "Le faisceau le manque."); return false; }
-  laserA.copy(cible); etincelles(cible, 12, teinteLaser); M.hp -= dg;
+  laserA.copy(cible); etincelles(cible, 12, teinteLaser); M.hp -= dg; { const t = performance.now(); if (!(t - (J.marqueL || 0) < 350)) { J.marqueL = t; plaieVisee(3 + Math.random() * 1.5, true); } }
   if (M.type === "volant" && M.etat === "rode" && a < 14) { M.etat = "recul"; M.t = 4; M.faible = 4 * fam().cou; ticket("Touché en vol : il tombe, sonné."); }
   if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
@@ -1171,7 +1193,7 @@ function majMissiles(dt) {
     u.fum -= dt; if (u.fum <= 0 && u.t > 0.12) { u.fum = 0.022; const gris = u.t < 0.6 ? 0xd8d2c8 : 0x9c968c; const sp = new THREE.Sprite(fumee(gris)); sp.position.copy(u.m.position); sp.scale.setScalar(4.5); sp.userData = { v: new THREE.Vector3((Math.random() - .5) * 2.4, 0.8 + Math.random() * 1.4, (Math.random() - .5) * 2.4), t: 0, d: 3.4 + Math.random(), vap: true, s0: 4.5, g: 2 + Math.random() * 0.9, o0: 0.75, rot: (Math.random() - .5) * 0.5 }; scene.add(sp); etins.push(sp); }
     if (d < 9 * monstre.scale.x || u.t > 6 || M.etat === "mort") { scene.remove(u.m); vols.splice(i, 1); if (M.etat === "mort") continue;
       etincelles(u.m.position, 22); poussiere(u.m.position); Son.impact(); J.secousse += 0.5;
-      const dg = M.faible > 0 ? 210 : 70; M.hp -= dg; if (M.faible > 0) { M.flinch = 1; gel = 0.05; }
+      const dg = M.faible > 0 ? 210 : 70; M.hp -= dg; { const c = new THREE.Vector3(); corps.getWorldPosition(c); plaie(surfaceMonstre(u.m.position.clone(), c.sub(u.m.position)) || u.m.position.clone(), 4.5 + Math.random() * 2); } if (M.faible > 0) { M.flinch = 1; gel = 0.05; }
       if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
       if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket("Il s'effondre sous les missiles."); } } }
 }
@@ -1303,7 +1325,7 @@ function majRobot(dt) {
 }
 function blesser(f) {
   if (robot.position.y > 6) { ticket("En l'air : le coup passe sous toi."); return; }
-  let dg = (18 + 5 * (nuitN - 1)) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
+  let dg = 18 * DIFF_DG(nuitN) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
   J.structure -= dg; const zone = J.garde ? "bras" : ["cabine", "bras", "jambes", "structure"][Math.floor(Math.random() * 4)];
   if (zone !== "structure") J[zone] = Math.max(0, J[zone] - dg * 1.5);
   J.eq += (0.45 + dg / 40) * (J.ancre ? 0.3 : 1) * (Math.random() < .5 ? -1 : 1);
@@ -1342,7 +1364,7 @@ function majMonstre(dt) {
   tetM.getWorldPosition(posTete); const dTete = Math.hypot(posTete.x - robot.position.x, posTete.z - robot.position.z);
   const versJ = new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z), dist = versJ.length(); versJ.normalize();
   const capVers = Math.atan2(versJ.x, -versJ.z);
-  const rapide = (M.phase === 3 ? 1.35 : 1) * (1 + (nuitN - 1) * 0.15) * fam().vit;
+  const rapide = (M.phase === 3 ? 1.35 : 1) * DIFF_VIT(nuitN) * fam().vit;
   if (M.plaie) { M.plaie.t -= dt; if (M.plaie.t <= 0) { M.hp = Math.min(M.hpMax, M.hp + M.plaie.dg); M.plaie = null; ticket("Le cou repousse. Laser pour cautériser."); } }
   M.t -= dt; M.faible = Math.max(0, M.faible - dt); if (M.queueT) M.queueT = Math.max(0, M.queueT - dt);
   let cible = capVers, vit = 0;
@@ -1430,7 +1452,8 @@ function majMonstre(dt) {
     }
   } else switch (M.etat) {
     case "rode": {
-      const tang = capVers + Math.PI / 2; vit = dTete < 95 ? 9 : 6;
+      /* 1er déc. 2026 : apparition à 250 m et approche au trot (16 m/s) au-delà de 170 m : premier contact en moins de 20 s */
+      const tang = capVers + Math.PI / 2; vit = dTete < 95 ? 9 : dTete > 170 ? 16 : 6;
       cible = dTete > 170 ? capVers : dTete < 95 ? capVers + Math.PI : tang;
       /* coup de queue : le joueur qui le contourne et s'approche par le flanc ou l'arrière se fait balayer */
       { const face = Math.abs(wrapA(capVers - M.cap)); if (face > 2.3 && dist < 72 && M.t > 0.4 && !M.queueT) { M.etat = "queue"; M.t = 0.95; M.queueT = 14; Son.joue("tonnerre1", 0.6, 1.4); ticket("La queue se dresse : recule."); break; } }
@@ -1520,12 +1543,12 @@ function dessineTdb() {
     tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0 - 110, 286, 220, 22); tg.fillStyle = etat(J.structure); tg.fillRect(x0 - 108, 288, 216 * clamp(J.structure / 100, 0, 1), 18); }
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
   { const x = 360, w = 420;
-    picto(x + 18, 58, P_FEU); const k = clamp(J.ch / 100, 0, 1);
+    pic("surchauffe", x + 18, 58, 34, J.ch > 90 ? AV.r : AV.g, 4); const k = clamp(J.ch / 100, 0, 1);
     tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x + 44, 40, w - 44, 36);
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(x + 46, 42, (w - 48) * k, 32);
     tg.fillStyle = AV.r; tg.fillRect(x + 44 + (w - 44) * 0.9, 34, 3, 48);
     for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(x + 44 + (w - 44) * i / 10, 78, 2, i % 5 ? 8 : 16); }
-    picto(x + 18, 170, P_LASER, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g);
+    pic("laser", x + 18, 170, 34, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g, 4);
     const pret = J.laserT <= 0 ? 1 : 1 - J.laserT / LASER.recharge;
     tg.strokeStyle = AV.g; tg.strokeRect(x + 44, 154, w - 44, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(x + 46, 156, (w - 48) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
     pic("baril", x + 18, 252, 30, J.eau ? AV.a : AV.r, 4);
@@ -1549,8 +1572,11 @@ function dessineTdb() {
       tg.fillStyle = "rgba(255,70,54,.35)"; tg.fillRect(x0 + 1, y - 11, px(PORTEE_POING) - x0, 22); tg.fillStyle = "rgba(255,167,38,.18)"; tg.fillRect(px(PORTEE_POING), y - 11, px(LASER.portee) - px(PORTEE_POING), 22);
       tg.fillStyle = coul; tg.beginPath(); tg.moveTo(px(d), y - 16); tg.lineTo(px(d) - 11, y - 34); tg.lineTo(px(d) + 11, y - 34); tg.fill(); tg.fillRect(px(d) - 2, y - 12, 4, 24); }
     for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.b; tg.fillRect(1290 + i * 12, 296, 6, 12); } }
-  /* 5. sismographe : trace verte sur grille */
-  { const x = 1660, w = 380, y = 30, h = 260; tg.strokeStyle = "#13261b"; tg.lineWidth = 1;
+  /* 5. vie du monstre (1er déc. 2026) : tête cornue + jauge ; trait au seuil de mutation (35 %) ; puis sismographe raccourci */
+  { const x = 1660, k = M.hpMax ? clamp(M.hp / M.hpMax, 0, 1) : 1, coul = k < 0.35 ? AV.r : k < 0.6 ? AV.a : AV.v;
+    pic("monstre", x + 40, 70, 76, coul, 6); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
+    tg.fillStyle = coul; tg.fillRect(x + 92, 40, 280 * k, 60); tg.fillStyle = AV.b; tg.fillRect(x + 88 + 288 * 0.35, 26, 4, 88); }
+  { const x = 1660, w = 380, y = 130, h = 160; tg.strokeStyle = "#13261b"; tg.lineWidth = 1;
     for (let i = 0; i <= 8; i++) { tg.beginPath(); tg.moveTo(x, y + i * h / 8); tg.lineTo(x + w, y + i * h / 8); tg.stroke(); }
     for (let i = 0; i <= 10; i++) { tg.beginPath(); tg.moveTo(x + i * w / 10, y); tg.lineTo(x + i * w / 10, y + h); tg.stroke(); }
     tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 3; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
@@ -1579,9 +1605,9 @@ const hud = $("hud");
 function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.laserC <= 0;
   const pi = k => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
   const jg = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`, pts = (n, max) => `<b class="pt">${"<i></i>".repeat(Math.max(0, n))}${"<i class=v></i>".repeat(Math.max(0, max - n))}</b>`;
-  hud.innerHTML = `<span class="${J.ch > 90 ? "r" : J.ch > 75 ? "a" : ""}">${pi("surchauffe")}${jg(J.ch / 100, J.ch > 90 ? "#ff4636" : J.ch > 75 ? "#ffa726" : "#ffe3a0")}</span>`
+  hud.innerHTML = (J.ch > 75 ? `<span class="${J.ch > 90 ? "r" : "a"}">${pi("surchauffe")}${jg(J.ch / 100, J.ch > 90 ? "#ff4636" : "#ffa726")}</span>` : "")
     + `<span class="${pret ? "" : "e"}">${pi("laser")}${pret ? "" : jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`
-    + `<span class="${J.eau ? "" : "r"}">${pi("baril")}${pts(J.eau, 8)}</span>`
+    + (J.eau ? "" : `<span class="r">${pi("baril")}</span>`)
     + `<span class="${J.mis ? "" : "e"}">${pi("missile")}${J.mis ? pts(J.mis, nbMis()) : jg(1 - J.misT / (12 - 2 * prog.amel.missiles), "#ffe3a0")}</span>`
     + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / 25, "#ffa726")}</span>` : J.coups ? `<span class="e">${pi("poing")}${pts(J.coups, 6)}</span>` : "")
     + (M.faible > 0 ? `<span class="r">${pi("cou")}</span>` : ""); }
@@ -1621,13 +1647,16 @@ let choix = "partie";
 /* clavier miniature : la touche à presser s'allume (position physique, valable en AZERTY comme en QWERTY) */
 const kb = lit => { let r = ""; [[0, 10], [1.5, 9], [3, 7]].forEach(([o, n], y) => { for (let i = 0; i < n; i++) { const on = lit.includes(y + ":" + i); r += `<rect x="${1 + o + i * 5}" y="${1 + y * 5}" width="4" height="4" rx=".6" fill="${on ? "#ffa726" : "none"}" stroke="${on ? "#ffa726" : "#6d6457"}" stroke-width=".6"/>`; } });
   const on = lit.includes("sp"); return `<svg class="kb" viewBox="0 0 52 21" aria-hidden="true">${r}<rect x="13" y="16" width="22" height="4" rx=".6" fill="${on ? "#ffa726" : "none"}" stroke="${on ? "#ffa726" : "#6d6457"}" stroke-width=".6"/></svg>`; };
+/* 1er déc. 2026 : touches dessinées (dessus de touche, comme sur le clavier) au lieu des mini-claviers illisibles ; flèches pour marcher et esquiver (identiques en AZERTY et QWERTY), E, V, R et espace à la même place sur les deux */
+const FL = { h: "M12 17V7M8 11l4-4 4 4", g: "M17 12H7M11 8l-4 4 4 4", d: "M7 12h10M13 8l4 4-4 4", b: "M12 7v10M8 13l4 4 4-4" };
+const kc = (...ks) => { let x = 0, r = ""; ks.forEach(k => { const w = k === "sp" ? 44 : 22; r += `<rect x="${x + 1}" y="1" width="${w - 2}" height="22" rx="3" fill="#2a241d" stroke="#ffa726" stroke-width="1.4"/>` + (FL[k] ? `<path d="${FL[k]}" transform="translate(${x + w / 2 - 12} 0)" fill="none" stroke="#ffe3a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` : k === "sp" ? `<path d="M${x + 12} 13v4h${w - 24}v-4" fill="none" stroke="#ffe3a0" stroke-width="2" stroke-linecap="round"/>` : `<text x="${x + w / 2}" y="17" text-anchor="middle" font-family="'B612 Mono',monospace" font-size="14" font-weight="700" fill="#ffe3a0">${k}</text>`); x += w + 3; }); return `<svg class="kb kc" viewBox="0 0 ${x - 1} 24" aria-hidden="true">${r}</svg>`; };
 const souris = clic => `<svg class="kb" viewBox="0 0 24 24" fill="none" stroke="#6d6457" stroke-width="1.4" aria-hidden="true"><path d="M7 7a5 5 0 0 1 10 0v9a5 5 0 0 1-10 0zM12 2v7M7 9h10"/>${clic ? `<path d="M7 9V7a5 5 0 0 1 5-5v7z" fill="#ffa726" stroke="#ffa726"/>` : `<path d="M2 12h3M19 12h3M12 22v-1" stroke="#ffa726"/>`}</svg>`;
 const etoiles = (score, nuit) => { const k = Math.round(5 * clamp(score / (1000 * (nuit || 1) + 1100), 0, 1)); return `<b class="et">${svgP("etoile", "#ffa726").repeat(k)}${svgP("etoile", "#4a4036").repeat(5 - k)}</b>`; };
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
   const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${img ? "" : " ic"}${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15 5h.01M18 8h.01M19 3h.01"/></svg>`}${img ? `<span>${nom}</span>` : ""}</button>`);
   tirerLore(); tenirClavier = null; carte.innerHTML = `<div class="tete" aria-label="${NOM}">${svgP("cabine", "#ffe3a0", 1.6)}</div><div class="choix">${carteE("partie", "Kampaign", null)}${carteE("aleatoire", "⚄", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES_AFF.map(([id, n]) => carteE(id, n, id)).join("")}</div>
-  <div class="touches">${(tactile ? [["cou"], ["saut"], ["poing"], ["laser"], ["missile"], ["vapeur"]] : [["cou", souris(0)], ["recule", kb(["0:1"])], ["cote", kb(["1:0", "1:2"])], ["poing", souris(1)], ["laser", kb(["0:2"])], ["missile", kb(["sp"])], ["saut", kb(["2:3"])], ["vapeur", kb(["0:3"])]]).map(([k, t]) => `<div>${svgP(k === "recule" ? "avance" : k, k === "laser" ? "#e9a066" : k === "missile" ? "#c98a6a" : "#e3dccb")}${t || ""}</div>`).join("")}</div>
+  <div class="touches">${(tactile ? [["cou"], ["esquive"], ["poing"], ["laser"], ["missile"], ["saut"], ["vapeur"]] : [["cou", souris(0)], ["avance", kc("h")], ["esquive", kc("g", "d")], ["recule", kc("b")], ["poing", souris(1)], ["laser", kc("E")], ["missile", kc("sp")], ["saut", kc("V")], ["vapeur", kc("R")]].concat(bouclier() ? [["garde", kc("G")]] : [])).map(([k, t]) => `<div>${svgP(k, k === "laser" ? "#e9a066" : k === "missile" ? "#c98a6a" : "#e3dccb")}${t || ""}</div>`).join("")}</div>
   ${prog.palmares.length ? `<details class="palm"><summary aria-label="Hall of Fame">${svgP("coupe", "#ffe3a0")}<b class="pt">${"<i></i>".repeat(Math.min(prog.victoires, 30))}</b></summary><ol>${prog.palmares.map(x => `<li>${x.forme ? `<img src="${VARIANTES[x.forme] ? `img/c/${x.forme}-0.jpg` : `img/${x.forme}.jpg`}" alt="">` : svgP("robot", "#ffe3a0")}${etoiles(x.score, x.nuit)}<b class="pt">${"<i></i>".repeat(Math.min(x.nuit, 12))}</b></li>`).join("")}</ol></details>` : ""}`;
   /* 29 nov. 2026 (Mauk Tenieb) : zéro bouton d'allumage — un clic sur une carte lance la partie */
   requestAnimationFrame(() => teleprompteur(ecran));
@@ -1653,7 +1682,7 @@ function fin(gagne) {
     stat = (p, v) => `<span class="st">${ic(p, "#ffa726", 18)}${v}</span>`, mmss = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
   const jgF = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`;
   carte.innerHTML = `<div class="bilan" aria-label="${nomE}">${gagne ? ic(P_CROIX, "#ffa726", 44) : ic(P_ROBOT, "#c9302a", 44)}<h1>${nomE}</h1><img class="vign" src="${VARIANTES[M.forme] ? `img/c/${M.forme}-0.jpg` : `img/${M.forme || M.type}.jpg`}" alt="">${gagne ? "" : ic(P_DEBOUT, "#c9302a", 30)}</div><p class="stats">${stat(P_TEMPS, jgF(sec / 600, "#ffa726"))}${gagne ? stat(P_STRUCT, jgF(J.structure / 100, "#ffe3a0")) : ""}${etoiles(score, nuitN)}</p>`
-    + (gagne && prog.victoires === 3 ? `<p class="stats">${stat(P_STRUCT, kb(["1:4"]))}</p>` : "")
+    + (gagne && prog.victoires === 3 ? `<p class="stats">${stat(P_STRUCT, kc("G"))}</p>` : "")
     + (gagne && offres.length ? `<div class="choix amel">${offres.map(k => `<button class="ennemi" data-amel="${k}" aria-label="${AMEL[k][0]} ${prog.amel[k] + 1}/3"><svg viewBox="0 0 24 24" fill="none" stroke="#ffa726" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${pictoA(k)}</svg><b class="pt niv">${"<i></i>".repeat(prog.amel[k] + 1)}${"<i class=v></i>".repeat(2 - prog.amel[k])}</b></button>`).join("")}</div>` : "")
     + (entre ? `<div class="row"><button id="inscrire" aria-label="Hall of Fame">${ic(P_COUPE)}<b class="pt">${"<i></i>".repeat(10 - rang)}</b></button></div>` : "")
     + `<button class="tenir" id="re" aria-label="${choix === "partie" && gagne ? "+1" : "↻"}"><i></i>${choix === "partie" && gagne ? ic(P_LUNE, "#ffe3a0", 26) + `<b class="pt">${"<i></i>".repeat(Math.min(nuitN + 1, 12))}</b>` : ic(P_REJOUER, "#ffe3a0", 26)}</button><div class="row"><button id="menu" aria-label="☰">${ic(P_MENU)}</button></div>`;
@@ -1730,4 +1759,4 @@ requestAnimationFrame(boucle);
 window.__ikBoom = () => { mode = "interrompu"; try { document.exitPointerLock?.(); Son.ctx?.suspend(); } catch (e) {}
   const R = /github\.io$/.test(location.hostname) ? "https://mauktenieb.github.io/insertkoin/" : "../insertkoin/";
   location.href = R + (lireLang() === "fr" ? "fr.html" : ""); };
-window.__cabine = { get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
+window.__cabine = { surfaceMonstre, plaieVisee, get plaies() { return plaies.length; }, get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
