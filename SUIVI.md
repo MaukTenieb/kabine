@@ -37,6 +37,7 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - À vérifier : le dé dessiné sur la borne et dans Puck (dé flottant dessiné sur canevas).
 
 ### Monde
+- En ligne : réseau de rues (chaussées sombres, trottoirs surélevés, terre-pleins plantés, marquages tous les 3,5 m), textures à l'échelle réelle.
 - En ligne : horizon fondu dans la brume ; la bande de terre sombre de la photo du ciel disparaît (audit externe, défaut de gravité 5).
 - À faire : façades variées à la place des immeubles en blocs répétés.
 - À faire : repères d'échelle autour du monstre de 55 m (voitures, lampadaires, arbres, foule).

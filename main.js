@@ -250,6 +250,26 @@ matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("
   const tetes = new THREE.InstancedMesh(new THREE.BoxGeometry(1.6, 0.4, 0.6).translate(0.8, 12, 0), new THREE.MeshStandardMaterial({ color: 0x222222, emissive: nuit || crepu ? 0xffc070 : 0x000000, emissiveIntensity: 2 }), nL);
   for (let i = 0; i < nL; i++) { const ax = i % 2, L = ((i >> 1) / (nL / 2) - 0.5) * 1260, cote = (i >> 1) % 2 ? 1 : -1, a = ax ? 0 : Math.PI / 2; m.compose(new THREE.Vector3(ax ? cote * 44 : L, 0, ax ? L : cote * 44), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), cote > 0 ? a + Math.PI : a), new THREE.Vector3(1, 1, 1)); lampe.setMatrixAt(i, m); tetes.setMatrixAt(i, m); }
   scene.add(lampe, tetes);
+  /* 1er déc. 2026 (audit externe, gravité 5) : réseau de rues lisible — chaussées sombres, trottoirs de béton surélevés de 18 cm avec bordure, terre-plein planté au milieu des boulevards,
+     marquages en tirets tous les 3,5 m ; textures plaquées en coordonnées du monde (une dalle = 12 m) : la largeur d'une voie et la taille d'une voiture donnent l'échelle du monstre */
+  { const monde = (couleur, ech, rug) => { const mt = new THREE.MeshStandardMaterial({ map: tSol, color: couleur, roughness: rug });
+      mt.onBeforeCompile = sh => { sh.vertexShader = "varying vec2 vWxz;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n vWxz = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;");
+        sh.fragmentShader = "varying vec2 vWxz;\n" + sh.fragmentShader.replace("#include <map_fragment>", `vec4 sampledDiffuseColor = texture2D(map, vWxz / ${ech.toFixed(1)}) * (0.85 + 0.3 * texture2D(map, vWxz / 410.0).r); diffuseColor *= sampledDiffuseColor;`); }; return mt; };
+    const plan = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bloc = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const L = 1500, BV = [], RU = [];
+    for (let i = -4; i <= 4; i++) BV.push(i * 210);
+    for (let g = -15; g <= 14; g++) { const c = g * 70 + 35; if (Math.abs(c - 210 * Math.round(c / 210)) > 50) RU.push(c); }
+    const voies = [], trot = [], mili = [], tirets = [];
+    const axe = (c, demi, tr, ns) => { voies.push([c, demi, ns]); trot.push([c - demi - tr / 2, tr, ns], [c + demi + tr / 2, tr, ns]); };
+    BV.forEach(c => { axe(c, 18, 8, 0); axe(c, 18, 8, 1); mili.push([c, 4, 0], [c, 4, 1]); for (const o of [5.5, 9, 12.5, 16]) for (const sg of [-1, 1]) tirets.push([c + sg * o, 0], [c + sg * o, 1]); });
+    RU.forEach(c => { axe(c, 7, 4, 0); axe(c, 7, 4, 1); tirets.push([c, 0], [c, 1]); });
+    const pose = (im, lst, h, y) => { const m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); lst.forEach(([c, w, ns], i) => { m4.compose(ns ? new THREE.Vector3(0, y, c) : new THREE.Vector3(c, y, 0), qq, ns ? new THREE.Vector3(L * 2, h, w) : new THREE.Vector3(w, h, L * 2)); im.setMatrixAt(i, m4); }); im.receiveShadow = true; im.frustumCulled = false; scene.add(im); };
+    pose(new THREE.InstancedMesh(plan, monde(0x4a4a48, 12, 0.92), voies.length), voies.map(([c, d, ns]) => [c, d * 2, ns]), 1, 0.03);
+    pose(new THREE.InstancedMesh(bloc, monde(0xa7a298, 6, 0.95), trot.length), trot, 0.18, 0);
+    pose(new THREE.InstancedMesh(bloc, new THREE.MeshStandardMaterial({ color: 0x3d4a2e, roughness: 1 }), mili.length), mili, 0.25, 0);
+    const PAS = 12, N1 = Math.floor(1200 / PAS), ti = new THREE.InstancedMesh(plan, new THREE.MeshStandardMaterial({ color: 0xcfc9b8, roughness: 0.85 }), tirets.length * N1), m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(); let n = 0;
+    tirets.forEach(([c, ns]) => { for (let j = 0; j < N1; j++) { const t = -600 + j * PAS; m4.compose(ns ? new THREE.Vector3(t, 0.05, c) : new THREE.Vector3(c, 0.05, t), qq, ns ? new THREE.Vector3(4.5, 1, 0.15) : new THREE.Vector3(0.15, 1, 4.5)); ti.setMatrixAt(n++, m4); } });
+    ti.count = n; ti.receiveShadow = true; ti.frustumCulled = false; scene.add(ti); }
   /* voitures garées le long des rues, gabarit européen 4,2 × 1,8 m, couleurs de parc automobile réel */
   const NV = 600, voit = new THREE.InstancedMesh(new THREE.BoxGeometry(1.8, 1.45, 4.2).translate(0, 0.72, 0), new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.5 }), NV);
   const COUL = [0x8a8d90, 0x1d1f22, 0xe6e6e2, 0x6f1d1b, 0x2a3a52, 0x9b9b8f, 0x3f4a3a, 0xb8b2a4];
