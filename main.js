@@ -183,7 +183,7 @@ const ciel = window.__ciel;
 /* ================= sol et ville ================= */
 const batiments = []; let villesRef = null;
 /* sol : la même dalle tirée à deux échelles et deux angles, mêlées par un masque de grande taille, pour casser la répétition */
-const matSol = new THREE.MeshStandardMaterial({ map: tSol, color: 0x8a8884, normalMap: nrm("n_sol", 60), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.9 });
+const matSol = new THREE.MeshStandardMaterial({ map: tSol, color: 0x8a8884, normalMap: nrm("n_sol", 60), normalScale: new THREE.Vector2(0.7, 0.7), roughness: nuit ? 0.62 : 0.9, envMapIntensity: nuit ? 1.4 : 1 }); /* de nuit, asphalte humide : reflets diffus des lueurs (1er déc. 2026) */
 matSol.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `
   vec2 u2 = mat2(0.8, -0.6, 0.6, 0.8) * vMapUv * 0.43 + 0.17;
   float masque = smoothstep(0.35, 0.65, texture2D(map, vMapUv * 0.037 + 0.5).g);
@@ -647,6 +647,8 @@ const PETROLE = { chevalets: [], torches: [], k: 0, kAff: -1 };
     const mat = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.8, 70, 8), acier); mat.position.set(x, 35, z); scene.add(mat);
     const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: FX.feu[i % 3], blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false, rotation: Math.PI / 2 }));
     f.position.set(x, 88, z); f.scale.set(26, 46, 1); scene.add(f); PETROLE.torches.push({ f, ph: r() * 9 }); } }
+/* 1er déc. 2026 : la lueur des torchères éclaire la ville en contre-jour — liseré orange sur le monstre, les toits et les façades tournées vers l'horizon ; nulle en plein jour */
+const lueurTorches = new THREE.DirectionalLight(0xff8a3c, nuit ? 1.1 : crepu ? 0.35 : 0); lueurTorches.position.set(0, 140, -1900); lueurTorches.target.position.set(0, 0, -250); scene.add(lueurTorches, lueurTorches.target); const lueurT0 = lueurTorches.intensity;
 /* plaque émaillée et manomètre, collés au bas de la vitre au-dessus des pense-bêtes ; le glyphe du Kerema est tiré au hasard parmi les quatre signes du porte-clé de l'écosystème (Mauk Tenieb, 29 nov. 2026) */
 { const pl = document.createElement("canvas"); pl.width = 160; pl.height = 232; const tp = new THREE.CanvasTexture(pl); tp.colorSpace = THREE.SRGBColorSpace;
   const glyphe = new Image(); glyphe.src = `img/glyphe-${Math.floor(Math.random() * 4)}.png`; PETROLE.glyphe = glyphe;
@@ -666,6 +668,7 @@ function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k; g
   g.strokeStyle = "#111"; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); g.stroke(); g.fillStyle = "#111"; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill(); PETROLE.mt.needsUpdate = true; }
 let pompeT = 1;
 function majPetrole(dt, t) { for (const c of PETROLE.chevalets) { const a = Math.sin(t * c.v + c.ph) * 0.3; c.fl.rotation.z = a; c.tige.position.y = 3.6 + a * 8; }
+  lueurTorches.intensity = lueurT0 * (0.88 + 0.12 * Math.sin(t * 5.3) * Math.sin(t * 2.2));
   for (const f of PETROLE.torches) { const k = 0.75 + 0.25 * Math.sin(t * 7 + f.ph) * Math.sin(t * 3.1 + f.ph * 2); f.f.scale.set(24 + 6 * k, 40 + 14 * k, 1); f.f.material.opacity = 0.65 + 0.35 * k; }
   if (J && mode === "combat") { PETROLE.k = Math.min(1, Math.max(0, PETROLE.k + (J.frappeT > 0 ? dt * 0.9 : 0) + (J.laserC > 0 ? dt * 0.6 : 0) - dt * 0.04)); pompeT -= dt; if (pompeT <= 0) { pompeT = 1.6 + Math.random() * 0.3; Son.pompe(); } }
   if (Math.abs(PETROLE.k - PETROLE.kAff) > 0.01) { PETROLE.kAff = PETROLE.k; dessineMano(); } }
