@@ -111,6 +111,21 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 .rouleau::before,.rouleau::after{content:"";position:absolute;left:0;right:0;height:2px;z-index:2;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,167,38,.55),transparent)}.rouleau::before{top:calc(50% - var(--hc,0px) / 2 - 6px)}.rouleau::after{bottom:calc(50% - var(--hc,0px) / 2 - 6px)}
 @media (max-width:640px){.choix.rou .col{flex-basis:26%}.rouleau{height:clamp(220px,40vh,320px)}}
 html.ikbar .pad{bottom:calc(44px + max(10px,env(safe-area-inset-bottom)))}
+/* indications animées de la vitre (1er déc. 2026) */
+#signe{left:50%;top:50%;width:0!important;height:0!important;transform:none!important;opacity:1!important;animation:none!important;filter:none!important;z-index:6}
+#signe i{position:absolute;left:0;top:0;width:24px;height:24px;margin:-12px 0 0 -12px;border:solid #ff4636;border-width:0 5px 5px 0;border-radius:2px;opacity:0;filter:drop-shadow(0 0 6px rgba(255,70,54,.85))}
+#signe.vu i.g{animation:file-g .55s ease-out 3 both}#signe.vu i.d{animation:file-d .55s ease-out 3 both}#signe.vu i.b{animation:file-b .55s ease-out 3 both}
+@keyframes file-g{0%{transform:translateX(-46px) rotate(135deg);opacity:0}30%{opacity:1}100%{transform:translateX(-150px) rotate(135deg);opacity:0}}
+@keyframes file-d{0%{transform:translateX(46px) rotate(-45deg);opacity:0}30%{opacity:1}100%{transform:translateX(150px) rotate(-45deg);opacity:0}}
+@keyframes file-b{0%{transform:translateY(40px) rotate(45deg);opacity:0}30%{opacity:1}100%{transform:translateY(140px) rotate(45deg);opacity:0}}
+#signe i.o{width:46px;height:46px;margin:-23px 0 0 -23px;border:3px solid #ff4636;border-radius:50%}#signe.vu i.o{animation:onde .42s ease-out 4 both}
+@keyframes onde{0%{transform:scale(.5);opacity:1}100%{transform:scale(2.6);opacity:0}}
+#chauffe{position:fixed;left:0;right:0;bottom:0;height:48%;pointer-events:none;z-index:5;opacity:0;background:linear-gradient(to top,rgba(255,64,30,.5),rgba(255,64,30,0))}
+#chauffe::before,#chauffe::after{content:"";position:absolute;bottom:0;width:30%;height:70%;background:radial-gradient(ellipse at 50% 100%,rgba(255,240,230,.45),rgba(255,240,230,0) 70%);filter:blur(10px)}#chauffe::before{left:12%}#chauffe::after{right:12%}
+#chauffe.vu{animation:chauffe 1.9s ease-out both}#chauffe.vu::before,#chauffe.vu::after{animation:monte 1.9s ease-out both}
+@keyframes chauffe{0%{opacity:0}15%{opacity:1}100%{opacity:0}}@keyframes monte{0%{transform:translateY(35%) scaleX(.8)}100%{transform:translateY(-45%) scaleX(1.3);opacity:0}}
+.crochet.verrou{animation:verrou .55s cubic-bezier(.2,1.5,.4,1) both}@keyframes verrou{0%{transform:translate(-50%,-50%) scale(2.4) rotate(45deg);opacity:.2}100%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}}
+@media (prefers-reduced-motion:reduce){#signe.vu i,#chauffe.vu,.crochet.verrou{animation-duration:.01s!important;animation-iteration-count:1!important}}
 </style>
 <script src="../insertkoin/de.js" defer></script></head>
 <body>
