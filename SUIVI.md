@@ -50,6 +50,10 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - À faire (gravité 3) : grands plis et zones humides sur la peau du monstre ; tête lisible à 240 m.
 - À faire (gravité 3) : regard par défaut plus bas de 4 à 6°, pieds du monstre visibles jusqu'à 70 m.
 - À vérifier : objet vert qui traverse le toit d'un bloc à droite.
+- En ligne (1er déc.) : symbole Kerema orthodoxe — le porte-clé du motel d'Insert Koin (quatre signes, tirage partagé « ik.cle » : hasard sans remise par cycles de quatre, jamais deux fois le même de suite) pend à la traverse et se balance avec le robot ; en portrait, sa chaînette s'allonge.
+- En ligne (1er déc.) : le manomètre qui flottait dans la vitre se fixe sur un bras au coin du pupitre, cadran redessiné ; la plaque flottante disparaît.
+- En ligne (1er déc.) : cadrans du pupitre aux traits épaissis (compas, horizon, horloge, jauges). Test 4 à l'aveugle : 54 votes contre 0 ; l'écart sur les cadrans reste faible selon les juges.
+- À faire : cadrans du pupitre plus grands en portrait, horizon, horloge et calendrier rétablis.
 
 ## Indicateurs
 
@@ -64,6 +68,7 @@ Protocole : paires avant/après en ordre aléatoire, sans indication des changem
 | Victoire du bot à la nuit 1 | 27 s, robot protégé | bot qui tourne le robot et vise le cou ; dégâts subis neutralisés |
 | Réalisme du monde (avis) | 3,5 → 4,5 → 5 /10 | avis d'un juge IA, informé des corrections : valeur indicative seulement |
 | Lisibilité de l'échelle (avis) | 4 → 4,5 → 6 /10 | même réserve |
+| Cabine : cadrans lisibles, objets fixés, beauté | 18/18, 18/18, 18/18 votes pour la nouvelle cabine | test 4 à l'aveugle, `preuves/PROTOCOLE.md` |
 | Fluidité sur appareil réel | inconnue | rendu de test logiciel à 2 images/s |
 
 ## Leçons de travail

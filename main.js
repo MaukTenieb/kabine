@@ -709,27 +709,45 @@ const PETROLE = { chevalets: [], torches: [], k: 0, kAff: -1 };
     f.position.set(x, 88, z); f.scale.set(26, 46, 1); scene.add(f); PETROLE.torches.push({ f, ph: r() * 9 }); } }
 /* 1er déc. 2026 : la lueur des torchères éclaire la ville en contre-jour — liseré orange sur le monstre, les toits et les façades tournées vers l'horizon ; nulle en plein jour */
 const lueurTorches = new THREE.DirectionalLight(0xff8a3c, nuit ? 1.1 : crepu ? 0.35 : 0); lueurTorches.position.set(0, 140, -1900); lueurTorches.target.position.set(0, 0, -250); scene.add(lueurTorches, lueurTorches.target); const lueurT0 = lueurTorches.intensity;
-/* plaque émaillée et manomètre, collés au bas de la vitre au-dessus des pense-bêtes ; le glyphe du Kerema est tiré au hasard parmi les quatre signes du porte-clé de l'écosystème (Mauk Tenieb, 29 nov. 2026) */
-{ const pl = document.createElement("canvas"); pl.width = 160; pl.height = 232; const tp = new THREE.CanvasTexture(pl); tp.colorSpace = THREE.SRGBColorSpace;
-  const glyphe = new Image(); glyphe.src = `img/glyphe-${Math.floor(Math.random() * 4)}.png`; PETROLE.glyphe = glyphe;
-  const peint = () => { const g = pl.getContext("2d"), w = pl.width, h = pl.height; g.fillStyle = "#d9c79a"; g.beginPath(); g.roundRect(0, 0, w, h, 14); g.fill(); g.fillStyle = "#7a0f12"; g.beginPath(); g.roundRect(6, 6, w - 12, h - 12, 10); g.fill();
-    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, "rgba(255,255,255,.16)"); gr.addColorStop(0.45, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(6, 6, w - 12, h - 12);
-    if (glyphe.complete && glyphe.naturalWidth) { const k = Math.min((w - 40) / glyphe.naturalWidth, (h - 44) / glyphe.naturalHeight); g.drawImage(glyphe, (w - glyphe.naturalWidth * k) / 2, (h - glyphe.naturalHeight * k) / 2, glyphe.naturalWidth * k, glyphe.naturalHeight * k); }
-    for (let n = 0; n < 14; n++) { const x = Math.random() * w, y = Math.random() * h, r = 1 + Math.random() * 3.5; g.fillStyle = Math.random() < .5 ? "#2a1810" : "#c9b48a"; g.beginPath(); g.ellipse(x, y, r, r * 0.7, Math.random() * 3, 0, 7); g.fill(); } tp.needsUpdate = true; };
-  peint(); glyphe.onload = () => { peint(); PETROLE.kAff = -1; };
-  const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.232), new THREE.MeshStandardMaterial({ map: tp, roughness: 0.3, metalness: 0.15 })); plaque.position.set(-2.95, -0.4, ZF + 0.035); plaque.rotation.z = 0.04; cab.add(plaque); PETROLE.plaque = plaque;
-  const mc = document.createElement("canvas"); mc.width = mc.height = 128; PETROLE.mc = mc; PETROLE.mt = new THREE.CanvasTexture(mc); PETROLE.mt.colorSpace = THREE.SRGBColorSpace;
-  const mano = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32), new THREE.MeshStandardMaterial({ map: PETROLE.mt, roughness: 0.3 })); mano.position.set(2.95, -0.4, ZF + 0.035); cab.add(mano); PETROLE.mano = mano;
-  const bague = new THREE.Mesh(new THREE.TorusGeometry(0.104, 0.01, 8, 32), new THREE.MeshStandardMaterial({ color: 0x9a7a4a, metalness: 0.8, roughness: 0.3 })); bague.position.copy(mano.position); cab.add(bague); PETROLE.bague = bague; }
-/* 1er déc. 2026 : plaque Kerema et manomètre K replacés à leur hauteur d'origine (12° sous l'horizon) ; leur écart suit la largeur visible, ils restent dans le champ sur tout format (la vitre descendue les avait sortis du cadre) */
-function placeKerema(asp) { if (!PETROLE.plaque) return; const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * asp), x = Math.min(2.95, 0.8 * 2.5 * Math.tan(hf)), y = asp < 1 ? -0.75 : -0.4; PETROLE.plaque.position.set(-x, y, ZF + 0.035); PETROLE.mano.position.set(x, y, ZF + 0.035); PETROLE.bague.position.copy(PETROLE.mano.position); }
-function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k; g.fillStyle = "#ece3c8"; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.strokeStyle = "#2a2018"; g.lineWidth = 2;
-  for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.75 + i / 10 * Math.PI * 1.5; g.beginPath(); g.moveTo(64 + Math.cos(a) * 50, 64 + Math.sin(a) * 50); g.lineTo(64 + Math.cos(a) * (i % 5 ? 44 : 38), 64 + Math.sin(a) * (i % 5 ? 44 : 38)); g.stroke(); }
-  g.strokeStyle = "#c9302a"; g.lineWidth = 4; g.beginPath(); g.arc(64, 64, 47, Math.PI * 0.75 + 0.8 * Math.PI * 1.5, Math.PI * 2.25); g.stroke();
-  const gl = PETROLE.glyphe; if (gl && gl.complete && gl.naturalWidth) { const k = 34 / gl.naturalHeight; g.globalAlpha = 0.9; g.filter = "brightness(0.25)"; g.drawImage(gl, 64 - gl.naturalWidth * k / 2, 80, gl.naturalWidth * k, 34); g.filter = "none"; g.globalAlpha = 1; } const a = Math.PI * 0.75 + v * Math.PI * 1.5;
-  g.strokeStyle = "#111"; g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); g.stroke(); g.fillStyle = "#111"; g.beginPath(); g.arc(64, 64, 5, 0, 7); g.fill(); PETROLE.mt.needsUpdate = true; }
+/* 1er déc. 2026 (Mauk Tenieb) : symbole Kerema orthodoxe — le porte-clé même du motel d'Insert Koin (kave/a/porte-cle*.webp), suspendu par son anneau à la traverse haute,
+   balancé par les mouvements du robot ; tirage identique à Insert Koin (hasard pur sans remise, cycles de quatre, jamais deux fois le même signe de suite, état partagé « ik.cle ») ;
+   le manomètre K quitte la vitre où il flottait et se fixe sur un bras au coin du pupitre, cadran redessiné pour se lire */
+const MOTK = ["", "-a", "-b", "-c"];
+function tirerCle() { let s = null; try { s = JSON.parse(localStorage.getItem("ik.cle") || "null"); } catch (e) {}
+  if (!s || !s.sac || !s.sac.length) s = { sac: [0, 1, 2, 3], d: s && s.d != null ? s.d : -1 };
+  const ok = s.sac.filter(i => i !== s.d), n = ok[Math.floor(Math.random() * ok.length)]; s.sac.splice(s.sac.indexOf(n), 1); s.d = n;
+  try { localStorage.setItem("ik.cle", JSON.stringify(s)); } catch (e) {} return n; }
+{ const src = `../insertkoin/kave/a/porte-cle${MOTK[tirerCle()]}.webp`;
+  const tC = new THREE.TextureLoader().load(src); tC.colorSpace = THREE.SRGBColorSpace; tC.anisotropy = 8;
+  const H = 0.56, W = H * 251 / 863, cle = new THREE.Mesh(new THREE.PlaneGeometry(W, H).translate(0, -H / 2 - 0.09, 0), new THREE.MeshStandardMaterial({ map: tC, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.25 }));
+  const crochet = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 1, 6).translate(0, -0.5, 0), new THREE.MeshStandardMaterial({ color: 0x3a3631, metalness: 0.8, roughness: 0.4 }));
+  crochet.position.y = 0.03; crochet.scale.y = 0.13; const pend = new THREE.Group(); pend.add(cle, crochet); pend.position.set(-0.9, HH - 0.03, ZF + 0.45); pend.userData.y0 = pend.position.y; hautCab.push(pend); cab.add(pend);
+  cle.castShadow = true; PETROLE.pend = { cle, crochet, g: pend, a: 0, v: 0, b: 0, vb: 0, c0: null, p0: null };
+  /* médaillon du manomètre : le signe tiré, découpé dans l'émail du porte-clé */
+  const im = new Image(); im.onload = () => { PETROLE.glyphe = im; PETROLE.kAff = -1; }; im.src = src;
+  const mc = document.createElement("canvas"); mc.width = mc.height = 256; PETROLE.mc = mc; PETROLE.mt = new THREE.CanvasTexture(mc); PETROLE.mt.colorSpace = THREE.SRGBColorSpace; PETROLE.mt.anisotropy = 8;
+  const mano = new THREE.Mesh(new THREE.CircleGeometry(0.11, 48), new THREE.MeshStandardMaterial({ map: PETROLE.mt, roughness: 0.25 }));
+  const bague = new THREE.Mesh(new THREE.TorusGeometry(0.114, 0.011, 10, 48), new THREE.MeshStandardMaterial({ color: 0x9a7a4a, metalness: 0.85, roughness: 0.28 }));
+  const bras = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.09, 0.012), new THREE.MeshStandardMaterial({ color: 0x2c2a27, metalness: 0.7, roughness: 0.45 }));
+  ecranTdb.add(bras, mano, bague); PETROLE.mano = mano; PETROLE.bague = bague; PETROLE.bras = bras; }
+/* manomètre et porte-clé suivent le format : manomètre au coin supérieur droit du pupitre, porte-clé au tiers gauche de la largeur visible */
+function placeKerema(asp) { if (!PETROLE.pend) return; const p = ecranTdb.geometry.parameters, x = p.width / 2 - 0.14, y = p.height / 2 + 0.13;
+  PETROLE.mano.position.set(x, y, 0.02); PETROLE.bague.position.set(x, y, 0.02); PETROLE.bras.position.set(x, p.height / 2 + 0.04, 0.012);
+  const hf = Math.atan(Math.tan(camera.fov * Math.PI / 360) * asp), d = 0.5 - (ZF + 0.45); PETROLE.pend.g.position.x = -Math.min(1.1, (asp < 1.25 ? 0.36 : 0.55) * d * Math.tan(hf));
+  /* portrait : la traverse remonte hors champ, la chaînette s'allonge d'autant et le porte-clé reste à hauteur d'œil */
+  const ext = asp < 1.25 ? 0.72 : 0; PETROLE.pend.cle.position.y = -ext; PETROLE.pend.crochet.scale.y = 0.13 + ext; }
+function dessineMano() { const g = PETROLE.mc.getContext("2d"), v = PETROLE.k, c = 128;
+  g.clearRect(0, 0, 256, 256); g.fillStyle = "#efe6cc"; g.beginPath(); g.arc(c, c, 126, 0, 7); g.fill();
+  g.strokeStyle = "#b23a2a"; g.lineWidth = 14; g.beginPath(); g.arc(c, c, 96, Math.PI * 0.75 + 0.8 * Math.PI * 1.5, Math.PI * 2.25); g.stroke();
+  g.strokeStyle = "#1a1612"; g.lineCap = "round"; for (let i = 0; i <= 20; i++) { const a = Math.PI * 0.75 + i / 20 * Math.PI * 1.5, maj = i % 5 === 0; g.lineWidth = maj ? 8 : 4; g.beginPath(); g.moveTo(c + Math.cos(a) * 112, c + Math.sin(a) * 112); g.lineTo(c + Math.cos(a) * (maj ? 84 : 98), c + Math.sin(a) * (maj ? 84 : 98)); g.stroke(); }
+  const gl = PETROLE.glyphe; if (gl && gl.complete && gl.naturalWidth) { g.save(); g.beginPath(); g.arc(c, c + 52, 30, 0, 7); g.clip(); g.drawImage(gl, 62, 205, 128, 170, c - 30, c + 52 - 40, 60, 80); g.restore(); g.strokeStyle = "#8a6a3a"; g.lineWidth = 3; g.beginPath(); g.arc(c, c + 52, 30, 0, 7); g.stroke(); }
+  const a = Math.PI * 0.75 + v * Math.PI * 1.5; g.strokeStyle = "#0d0b09"; g.lineWidth = 9; g.beginPath(); g.moveTo(c - Math.cos(a) * 18, c - Math.sin(a) * 18); g.lineTo(c + Math.cos(a) * 100, c + Math.sin(a) * 100); g.stroke();
+  g.fillStyle = "#0d0b09"; g.beginPath(); g.arc(c, c, 14, 0, 7); g.fill(); g.fillStyle = "#9a7a4a"; g.beginPath(); g.arc(c, c, 6, 0, 7); g.fill(); PETROLE.mt.needsUpdate = true; }
 let pompeT = 1;
-function majPetrole(dt, t) { for (const c of PETROLE.chevalets) { const a = Math.sin(t * c.v + c.ph) * 0.3; c.fl.rotation.z = a; c.tige.position.y = 3.6 + a * 8; }
+function majPetrole(dt, t) { const P = PETROLE.pend; if (P && dt > 0) { const c = J.cap || 0, pos = robot.position; if (P.c0 === null) { P.c0 = c; P.p0 = pos.clone(); }
+    const dc = Math.atan2(Math.sin(c - P.c0), Math.cos(c - P.c0)) / dt, vit = pos.distanceTo(P.p0) / dt; P.c0 = c; P.p0.copy(pos);
+    P.v += (-14 * P.a - 1.4 * P.v - dc * 2.2 + Math.sin(t * 2.9) * Math.min(vit, 20) * 0.02 + (J.secousse || 0) * (Math.random() - 0.5) * 0.6) * dt; P.a = clamp(P.a + P.v * dt, -0.7, 0.7);
+    P.vb += (-12 * P.b - 1.6 * P.vb + Math.cos(t * 2.9) * Math.min(vit, 20) * 0.015) * dt; P.b = clamp(P.b + P.vb * dt, -0.5, 0.5); P.g.rotation.set(P.b, 0, P.a); } for (const c of PETROLE.chevalets) { const a = Math.sin(t * c.v + c.ph) * 0.3; c.fl.rotation.z = a; c.tige.position.y = 3.6 + a * 8; }
   lueurTorches.intensity = lueurT0 * (0.88 + 0.12 * Math.sin(t * 5.3) * Math.sin(t * 2.2));
   for (const f of PETROLE.torches) { const k = 0.75 + 0.25 * Math.sin(t * 7 + f.ph) * Math.sin(t * 3.1 + f.ph * 2); f.f.scale.set(24 + 6 * k, 40 + 14 * k, 1); f.f.material.opacity = 0.65 + 0.35 * k; }
   if (J && mode === "combat") { PETROLE.k = Math.min(1, Math.max(0, PETROLE.k + (J.frappeT > 0 ? dt * 0.9 : 0) + (J.laserC > 0 ? dt * 0.6 : 0) - dt * 0.04)); pompeT -= dt; if (pompeT <= 0) { pompeT = 1.6 + Math.random() * 0.3; Son.pompe(); } }
@@ -1643,34 +1661,34 @@ function dessineTdb() {
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
   { const x = 360, w = 420;
     pic("surchauffe", x + 18, 58, 34, J.ch > 90 ? AV.r : AV.g, 4); const k = clamp(J.ch / 100, 0, 1);
-    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x + 44, 40, w - 44, 36);
+    tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(x + 44, 40, w - 44, 36);
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(x + 46, 42, (w - 48) * k, 32);
     tg.fillStyle = AV.r; tg.fillRect(x + 44 + (w - 44) * 0.9, 34, 3, 48);
-    for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(x + 44 + (w - 44) * i / 10, 78, 2, i % 5 ? 8 : 16); }
+    for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(x + 43 + (w - 44) * i / 10, 78, 4, i % 5 ? 12 : 22); }
     pic("laser", x + 18, 170, 34, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g, 4);
     const pret = J.laserT <= 0 ? 1 : 1 - J.laserT / LASER.recharge;
-    tg.strokeStyle = AV.g; tg.strokeRect(x + 44, 154, w - 44, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(x + 46, 156, (w - 48) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
+    tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(x + 44, 154, w - 44, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(x + 46, 156, (w - 48) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
     pic("baril", x + 18, 252, 30, J.eau ? AV.a : AV.r, 4);
     for (let i = 0; i < 8; i++) { tg.strokeStyle = AV.g; tg.strokeRect(x + 44 + i * 47, 236, 38, 32); if (i < J.eau) { tg.fillStyle = "#c8781e"; tg.fillRect(x + 48 + i * 47, 240, 30, 24); tg.fillStyle = "#1a0f06"; tg.fillRect(x + 48 + i * 47, 240, 30, 9); } } }
   /* 3. assiette : horizon artificiel, la maquette penche avec l'équilibre ; barre de relevage en cas de chute */
   { const cx = 1040, cy = 160, R = 120, a = clamp(J.eq, -1, 1) * 0.6 + (J.chute ? 1.1 : 0);
     tg.save(); tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.clip();
     tg.translate(cx, cy); tg.rotate(a); tg.fillStyle = "#16324a"; tg.fillRect(-R * 2, -R * 2, R * 4, R * 2); tg.fillStyle = "#3b2a17"; tg.fillRect(-R * 2, 0, R * 4, R * 2);
-    tg.strokeStyle = AV.b; tg.lineWidth = 3; tg.beginPath(); tg.moveTo(-R * 2, 0); tg.lineTo(R * 2, 0); for (const d of [-40, -20, 20, 40]) { tg.moveTo(-26, d); tg.lineTo(26, d); } tg.stroke(); tg.restore();
+    tg.strokeStyle = AV.b; tg.lineWidth = 6; tg.beginPath(); tg.moveTo(-R * 2, 0); tg.lineTo(R * 2, 0); for (const d of [-60, -30, 30, 60]) { const l = Math.abs(d) > 40 ? 40 : 26; tg.moveTo(-l, d); tg.lineTo(l, d); } tg.stroke(); tg.restore();
     tg.strokeStyle = Math.abs(J.eq) > .6 ? AV.r : AV.a; tg.lineWidth = 7; tg.beginPath(); tg.moveTo(cx - 70, cy); tg.lineTo(cx - 22, cy); tg.lineTo(cx - 22, cy + 14); tg.moveTo(cx + 70, cy); tg.lineTo(cx + 22, cy); tg.lineTo(cx + 22, cy + 14); tg.stroke();
-    tg.fillStyle = AV.a; tg.fillRect(cx - 5, cy - 5, 10, 10);
-    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
+    tg.fillStyle = AV.a; tg.fillRect(cx - 8, cy - 8, 16, 16);
+    tg.strokeStyle = AV.g; tg.lineWidth = 6; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
     if (J.chute) { tg.fillStyle = "#222"; tg.fillRect(cx - R, 292, 2 * R, 12); tg.fillStyle = AV.a; tg.fillRect(cx - R, 292, 2 * R * clamp(J.relev / 3, 0, 1), 12); } }
   /* 4. cible : distance en mètres, cap relatif sur une rose ; nuits gagnées en traits */
-  { const dx = M.pos.x - robot.position.x, dz = M.pos.z - robot.position.z, d = Math.round(Math.hypot(dx, dz)), rel = wrapA(Math.atan2(dx, -dz) - J.cap), cx = 1450, cy = 132, R = 86;
-    tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
-    for (let i = 0; i < 36; i++) { const an = i * Math.PI / 18; tg.beginPath(); tg.moveTo(cx + Math.sin(an) * R, cy - Math.cos(an) * R); tg.lineTo(cx + Math.sin(an) * (R - (i % 9 ? 7 : 16)), cy - Math.cos(an) * (R - (i % 9 ? 7 : 16))); tg.stroke(); }
-    tg.fillStyle = AV.b; tg.beginPath(); tg.moveTo(cx, cy - 16); tg.lineTo(cx - 9, cy + 10); tg.lineTo(cx + 9, cy + 10); tg.fill();
-    const coul = d < PORTEE_POING ? AV.r : d < LASER.portee ? AV.a : AV.c; tg.fillStyle = coul; tg.beginPath(); tg.arc(cx + Math.sin(rel) * (R - 4), cy - Math.cos(rel) * (R - 4), 12, 0, 7); tg.fill();
-    { const x0 = 1300, w = 300, y = 252, E = 520, px = v => x0 + w * Math.min(v, E) / E; tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0, y - 12, w, 24);
+  { const dx = M.pos.x - robot.position.x, dz = M.pos.z - robot.position.z, d = Math.round(Math.hypot(dx, dz)), rel = wrapA(Math.atan2(dx, -dz) - J.cap), cx = 1450, cy = 126, R = 104;
+    tg.strokeStyle = AV.g; tg.lineWidth = 5; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
+    for (let i = 0; i < 36; i++) { const an = i * Math.PI / 18; tg.beginPath(); tg.moveTo(cx + Math.sin(an) * R, cy - Math.cos(an) * R); tg.lineTo(cx + Math.sin(an) * (R - (i % 9 ? 10 : 26)), cy - Math.cos(an) * (R - (i % 9 ? 10 : 26))); tg.lineWidth = i % 9 ? 3 : 7; tg.stroke(); }
+    tg.fillStyle = AV.b; tg.beginPath(); tg.moveTo(cx, cy - 26); tg.lineTo(cx - 15, cy + 16); tg.lineTo(cx + 15, cy + 16); tg.fill();
+    const coul = d < PORTEE_POING ? AV.r : d < LASER.portee ? AV.a : AV.c; tg.fillStyle = coul; tg.beginPath(); tg.arc(cx + Math.sin(rel) * (R - 4), cy - Math.cos(rel) * (R - 4), 17, 0, 7); tg.fill();
+    { const x0 = 1300, w = 300, y = 252, E = 520, px = v => x0 + w * Math.min(v, E) / E; tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(x0, y - 12, w, 24);
       tg.fillStyle = "rgba(255,70,54,.35)"; tg.fillRect(x0 + 1, y - 11, px(PORTEE_POING) - x0, 22); tg.fillStyle = "rgba(255,167,38,.18)"; tg.fillRect(px(PORTEE_POING), y - 11, px(LASER.portee) - px(PORTEE_POING), 22);
       tg.fillStyle = coul; tg.beginPath(); tg.moveTo(px(d), y - 16); tg.lineTo(px(d) - 11, y - 34); tg.lineTo(px(d) + 11, y - 34); tg.fill(); tg.fillRect(px(d) - 2, y - 12, 4, 24); }
-    for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.b; tg.fillRect(1290 + i * 12, 296, 6, 12); } }
+    for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.a; tg.fillRect(1300 + i * 20, 284, 11, 26); } }
   /* 5. vie du monstre (1er déc. 2026) : tête cornue + jauge ; trait au seuil de mutation (35 %) ; puis sismographe raccourci */
   { const x = 1660, k = M.hpMax ? clamp(M.hp / M.hpMax, 0, 1) : 1, coul = k < 0.35 ? AV.r : k < 0.6 ? AV.a : AV.v;
     pic("monstre", x + 40, 70, 76, coul, 6); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
@@ -1684,18 +1702,18 @@ function dessineTdb() {
       const t = i ? 92 : 190, x = i ? 2470 : 2220, y = i ? 70 + (i - 1) * 96 : TDB_H / 2; pic(g.k, x, y, t, i ? AV.g : COUL_S[g.c], i ? 5 : 8); }); tg.globalAlpha = 1; }
   /* 7. heure, date, ciel réel du joueur, durée du combat */
   { const now = new Date(), cx = 2715, cy = 160, R = 100, h = now.getHours() % 12 + now.getMinutes() / 60, mi = now.getMinutes() + now.getSeconds() / 60, sec = Math.floor((performance.now() - J.debut) / 1000);
-    tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; tg.lineWidth = i % 3 ? 3 : 7; tg.beginPath(); tg.moveTo(cx + Math.sin(a) * (R - 4), cy - Math.cos(a) * (R - 4)); tg.lineTo(cx + Math.sin(a) * (R - (i % 3 ? 16 : 26)), cy - Math.cos(a) * (R - (i % 3 ? 16 : 26))); tg.stroke(); }
+    tg.strokeStyle = AV.g; tg.lineWidth = 5; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; tg.lineWidth = i % 3 ? 5 : 10; tg.beginPath(); tg.moveTo(cx + Math.sin(a) * (R - 4), cy - Math.cos(a) * (R - 4)); tg.lineTo(cx + Math.sin(a) * (R - (i % 3 ? 16 : 26)), cy - Math.cos(a) * (R - (i % 3 ? 16 : 26))); tg.stroke(); }
     const aig = (a, l, lw, c) => { tg.strokeStyle = c; tg.lineWidth = lw; tg.beginPath(); tg.moveTo(cx, cy); tg.lineTo(cx + Math.sin(a) * l, cy - Math.cos(a) * l); tg.stroke(); };
-    aig(h * Math.PI / 6, R * 0.52, 9, AV.b); aig(mi * Math.PI / 30, R * 0.8, 6, AV.b);
+    aig(h * Math.PI / 6, R * 0.55, 13, AV.b); aig(mi * Math.PI / 30, R * 0.82, 9, AV.b); tg.fillStyle = AV.b; tg.beginPath(); tg.arc(cx, cy, 9, 0, 7); tg.fill();
     tg.strokeStyle = AV.a; tg.lineWidth = 8; tg.beginPath(); tg.arc(cx, cy, R + 14, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sec / 600) * Math.PI * 2); tg.stroke();
     /* calendrier républicain : douze mois en anneau, le mois en cours éclairé, un point pour le jour ; au centre, l'emblème du jour (plante, animal les quintidis, outil les décadis) */
     const rp = repJour(now), rx = 2915, ry = 104, rr = 50;
     for (let m = 0; m < 12; m++) { tg.strokeStyle = m === rp.m ? AV.c : "#2a3238"; tg.lineWidth = 12; tg.beginPath(); tg.arc(rx, ry, rr, -Math.PI / 2 + m * Math.PI / 6 + 0.04, -Math.PI / 2 + (m + 1) * Math.PI / 6 - 0.04); tg.stroke(); }
     { const a = -Math.PI / 2 + (rp.m + (rp.j - 0.5) / 30) * Math.PI / 6; tg.fillStyle = AV.b; tg.beginPath(); tg.arc(rx + Math.cos(a) * (rr + 16), ry + Math.sin(a) * (rr + 16), 7, 0, 7); tg.fill(); }
     pic(rp.j % 10 === 0 ? "outil" : rp.j % 5 === 0 ? "animal" : "plante", rx, ry, 52, AV.c, 4);
-    pic(METEO.k, 2880, 250, 50, AV.b, 4);
-    if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(2915, 240, 56, 20); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2917, 242, 52 * clamp((METEO.t + 10) / 50, 0.04, 1), 18); } }
+    pic(METEO.k, 2872, 250, 70, AV.b, 6);
+    if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(2915, 236, 60, 28); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2918, 239, 54 * clamp((METEO.t + 10) / 50, 0.04, 1), 22); } }
   tTdb.needsUpdate = true;
   if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, TDB_H); let dx = 10; for (const [a, b] of [[0, 820], [1260, 1640], [1640, 2060]]) { tgP.drawImage(tdb, a * k, 0, (b - a) * k, TDB_H * k, dx, 0, b - a, TDB_H); dx += b - a; } tTdbP.needsUpdate = true; }
   majHud();

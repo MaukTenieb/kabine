@@ -31,3 +31,17 @@ Décision : rejet. Cause : le tirage des immeubles décale toute la ville et ret
 | Q3 ancrage | 3 | 0 | 15 |
 
 Décision : publication. Limite : aucun juge voit l'ombre de contact sous le monstre ; ses pieds se perdent dans la brume ou derrière le pupitre. Les trois votes d'ancrage viennent des voitures et des arbres.
+
+## Test 4 — cabine (1er déc. 2026)
+
+Avant : version en ligne. Après : porte-clé Kerema du motel suspendu à la traverse, manomètre fixé sur un bras au coin du pupitre, cadrans du pupitre aux traits épaissis. Six paires (deux nuits × trois distances), côtés tirés au sort, clé dans cle-cabine.json, trois juges neufs sans information sur les changements.
+
+Questions : Q1 cadrans les plus lisibles ; Q2 objets fixés à la cabine, rien en suspens ; Q3 cabine la plus belle et la plus crédible.
+
+| juge | Q1 après | Q2 après | Q3 après |
+|---|---|---|---|
+| 1 | 6/6 | 6/6 | 6/6 |
+| 2 | 6/6 | 6/6 | 6/6 |
+| 3 | 6/6 | 6/6 | 6/6 |
+
+Total : 54/54 pour après. Réserve des juges : sur Q1, l'écart vient de l'épaisseur et de la luminosité du compas et de l'horizon artificiel ; il reste faible. Vue portrait vérifiée ensuite (portrait.png) : chaînette allongée, porte-clé dans le champ.
