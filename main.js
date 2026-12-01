@@ -386,7 +386,7 @@ const TDB_W = 3072, TDB_H = 320, EC_W = 4.7, EC_H = 0.49;
 const TDB_K = 0.5;
 const tdb = document.createElement("canvas"); tdb.width = TDB_W * TDB_K; tdb.height = TDB_H * TDB_K; const tg = tdb.getContext("2d");
 const tTdb = new THREE.CanvasTexture(tdb); tTdb.colorSpace = THREE.SRGBColorSpace; tTdb.anisotropy = 8; tTdb.generateMipmaps = false; tTdb.minFilter = THREE.LinearFilter;
-const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ map: tTdb, toneMapped: false }));
+const ecranTdb = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshBasicMaterial({ color: 0x0b0d0e, toneMapped: false }));
 ecranTdb.position.set(0, -1.62, -2.214); ecranTdb.rotation.x = -0.541; cab.add(ecranTdb);
 /* téléphone en portrait : la dalle panoramique se replie en deux rangées (zones 1 à 4 en haut, 5 à 7 en bas), même dessin, mêmes proportions */
 const TDB_PW = 1640, tdbP = document.createElement("canvas"); tdbP.width = TDB_PW * TDB_K; tdbP.height = 2 * TDB_H * TDB_K; const tgP = tdbP.getContext("2d");
@@ -402,7 +402,27 @@ function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? 0.4 :
   const h = document.getElementById("hud"); if (!h) return; if (!tdbPortrait) { h.style.bottom = ""; return; }
   ecranTdb.updateMatrixWorld(true); camera.updateMatrixWorld(true); const v = new THREE.Vector3(0, ecranTdb.geometry.parameters.height / 2, 0).applyMatrix4(ecranTdb.matrixWorld).project(camera);
   const H = canvas.clientHeight || innerHeight, r = canvas.getBoundingClientRect(); h.style.bottom = Math.round(innerHeight - (r.top + (1 - v.y) / 2 * H) + 8) + "px"; }
-function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; ecranTdb.material.map = p ? tTdbP : tTdb; ecranTdb.material.needsUpdate = true;
+/* 1er déc. 2026 : pupitre net — la dalle n'est plus une texture 3D (demi-définition, puis rendue à la définition variable de la scène : crénelée) ;
+   elle se dessine dans un canevas 2D à la définition native de l'écran, posé chaque image sur les quatre coins projetés de la dalle par une homographie CSS */
+const pup = document.createElement("canvas"); pup.id = "pupitre"; pup.setAttribute("aria-hidden", "true");
+pup.style.cssText = "position:fixed;left:0;top:0;transform-origin:0 0;pointer-events:none;z-index:0;will-change:transform;visibility:hidden";
+canvas.after(pup); const pg2 = pup.getContext("2d"); let pupK = 0.5, pupL = 0;
+function homographie(w, h, q) { /* carré (0,0)-(w,h) vers le quadrilatère q (haut gauche, haut droite, bas droite, bas gauche) */
+  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = q, sx = x0 - x1 + x2 - x3, sy = y0 - y1 + y2 - y3;
+  let a, b, c = x0, d, e, f = y0, g, hh;
+  if (Math.abs(sx) < 1e-9 && Math.abs(sy) < 1e-9) { a = x1 - x0; b = x3 - x0; d = y1 - y0; e = y3 - y0; g = 0; hh = 0; }
+  else { const dx1 = x1 - x2, dx2 = x3 - x2, dy1 = y1 - y2, dy2 = y3 - y2, den = dx1 * dy2 - dx2 * dy1;
+    g = (sx * dy2 - dx2 * sy) / den; hh = (dx1 * sy - sx * dy1) / den; a = x1 - x0 + g * x1; b = x3 - x0 + hh * x3; d = y1 - y0 + g * y1; e = y3 - y0 + hh * y3; }
+  a /= w; d /= w; g /= w; b /= h; e /= h; hh /= h;
+  return `matrix3d(${a},${d},0,${g},${b},${e},0,${hh},0,0,1,0,${c},${f},0,1)`; }
+const _pv = new THREE.Vector3();
+function majPupitre() { const P = ecranTdb.geometry.parameters, hw = P.width / 2, hh = P.height / 2, r = canvas.getBoundingClientRect(), q = [];
+  for (const [x, y] of [[-hw, hh], [hw, hh], [hw, -hh], [-hw, -hh]]) { _pv.set(x, y, 0.006).applyMatrix4(ecranTdb.matrixWorld).project(camera); if (_pv.z > 1 || _pv.z < -1) { pup.style.visibility = "hidden"; return; } q.push([r.left + (_pv.x + 1) / 2 * r.width, r.top + (1 - _pv.y) / 2 * r.height]); }
+  const lw = tdbPortrait ? TDB_PW : TDB_W, lh = tdbPortrait ? 2 * TDB_H : TDB_H, larg = Math.max(Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1])) * (devicePixelRatio || 1);
+  const k = clamp(Math.ceil(larg / lw * 8) / 8, 0.25, 1);
+  if (k !== pupK || lw !== pupL) { pupK = k; pupL = lw; tdb.width = Math.round(TDB_W * k); tdb.height = Math.round(TDB_H * k); pup.width = Math.round(lw * k); pup.height = Math.round(lh * k); pup.style.width = pup.width + "px"; pup.style.height = pup.height + "px"; if (M) dessineTdb(); }
+  pup.style.transform = homographie(pup.width, pup.height, q); pup.style.visibility = ecranTdb.visible ? "visible" : "hidden"; }
+function plieTdb(p) { if (p === tdbPortrait) return; tdbPortrait = p; ecranTdb.geometry = p ? GEO_P : GEO_L; 
   ecranTdb.children.forEach(c => { if (c.geometry && c.geometry.type === "PlaneGeometry") c.geometry = ecranTdb.geometry; }); ecranTdb.scale.setScalar(1); }
 { const verre = new THREE.Mesh(new THREE.PlaneGeometry(EC_W, EC_H), new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }));
   verre.position.z = 0.004; ecranTdb.add(verre);
@@ -1650,7 +1670,7 @@ const P_LASER = () => { tg.arc(-9, 0, 5, 0, 7); tg.moveTo(-4, 0); tg.lineTo(14, 
 function pic(k, x, y, t, coul, lw = 5) { if (PIC_C[k] && PIC[k] !== PIC_C[k]) PIC[k] = PIC_C[k]; if (!PIC[k] && PICG[k]) { const p = P2D[k] || (P2D[k] = new Path2D(PICG[k])); tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 512, t / 512); if (PICG_ROT[k]) { tg.translate(256, 256); tg.rotate(PICG_ROT[k] * Math.PI / 180); tg.translate(-256, -256); } tg.fillStyle = coul; tg.fill(p); tg.restore(); return; } tg.save(); tg.translate(x - t / 2, y - t / 2); tg.scale(t / 24, t / 24); tg.strokeStyle = coul; tg.lineWidth = lw * 24 / t; tg.lineCap = tg.lineJoin = "round"; tg.stroke(new Path2D(PIC[k])); tg.restore(); }
 try { document.fonts.load("28px 'B612'"); document.fonts.load("28px 'B612 Mono'"); } catch (e) {}
 function dessineTdb() {
-  tg.setTransform(TDB_K, 0, 0, TDB_K, 0, 0);
+  tg.setTransform(pupK, 0, 0, pupK, 0, 0);
   tg.fillStyle = AV.f; tg.fillRect(0, 0, TDB_W, TDB_H);
   /* fin quadrillage de dalle : on voit que c'est un écran */
   tg.fillStyle = "rgba(255,255,255,0.018)"; for (let y = 0; y < TDB_H; y += 8) tg.fillRect(0, y, TDB_W, 2);
@@ -1718,8 +1738,11 @@ function dessineTdb() {
     pic(rp.j % 10 === 0 ? "outil" : rp.j % 5 === 0 ? "animal" : "plante", rx, ry, 52, AV.c, 4);
     pic(METEO.k, 2872, 250, 70, AV.b, 6);
     if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(2915, 236, 60, 28); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2918, 239, 54 * clamp((METEO.t + 10) / 50, 0.04, 1), 22); } }
-  tTdb.needsUpdate = true;
-  if (tdbPortrait) { const k = TDB_K; tgP.setTransform(k, 0, 0, k, 0, 0); tgP.fillStyle = AV.f; tgP.fillRect(0, 0, TDB_PW, 2 * TDB_H); /* deux rangées : zones 1 à 4 en haut, 5 à 7 en bas, centrées ; aucune zone écartée */ tgP.drawImage(tdb, 0, 0, 1640 * k, TDB_H * k, 0, 0, 1640, TDB_H); tgP.drawImage(tdb, 1640 * k, 0, 1432 * k, TDB_H * k, 104, TDB_H, 1432, TDB_H); tTdbP.needsUpdate = true; }
+  /* dalle 2D posée sur la vitre du pupitre : paysage d'un tenant ; portrait en deux rangées, zones 1 à 4 en haut, 5 à 7 en bas, centrées, aucune zone écartée */
+  const k = pupK; pg2.setTransform(1, 0, 0, 1, 0, 0);
+  if (!tdbPortrait) pg2.drawImage(tdb, 0, 0);
+  else { pg2.fillStyle = AV.f; pg2.fillRect(0, 0, pup.width, pup.height); pg2.drawImage(tdb, 0, 0, 1640 * k, TDB_H * k, 0, 0, 1640 * k, TDB_H * k); pg2.drawImage(tdb, 1640 * k, 0, 1432 * k, TDB_H * k, 104 * k, TDB_H * k, 1432 * k, TDB_H * k); }
+  const lu = pg2.createLinearGradient(0, 0, pup.width * 0.6, pup.height); lu.addColorStop(0, "rgba(255,255,255,0.06)"); lu.addColorStop(0.5, "rgba(255,255,255,0)"); pg2.fillStyle = lu; pg2.fillRect(0, 0, pup.width, pup.height);
   majHud();
 }
 const hud = $("hud");
@@ -1897,7 +1920,7 @@ function boucle(t) {
     if (mode === "combat") majPouvoirs(dt); animer(dt, t / 1000);
     for (let i = nuages.length - 1; i >= 0; i--) { const sp = nuages[i]; sp.userData.v += dt; sp.scale.setScalar(8 + sp.userData.v * 22); sp.position.y += dt * 4; sp.material.rotation += dt * 0.15; sp.material.opacity = 0.9 * Math.min(1, sp.userData.v / 0.15) * Math.pow(Math.max(0, 1 - sp.userData.v / 2.2), 1.3); if (sp.userData.v > 2.2) { scene.remove(sp); sp.material.dispose(); nuages.splice(i, 1); } }
     ciel.uniforms.t.value = t / 1000;
-    etalon.uniforms.t.value = (t || 0) / 1000 % 100; tete.updateWorldMatrix(true, false); racineCab.matrix.copy(tete.matrixWorld); racineCab.matrixWorldNeedsUpdate = true; { const tp = new THREE.Vector3().setFromMatrixPosition(tete.matrixWorld); soleilCab.target.position.copy(tp); soleilCab.position.copy(tp).addScaledVector(dirSoleil, 20); soleilCab.target.updateMatrixWorld(); } composer.render();
+    etalon.uniforms.t.value = (t || 0) / 1000 % 100; tete.updateWorldMatrix(true, false); racineCab.matrix.copy(tete.matrixWorld); racineCab.matrixWorldNeedsUpdate = true; { const tp = new THREE.Vector3().setFromMatrixPosition(tete.matrixWorld); soleilCab.target.position.copy(tp); soleilCab.position.copy(tp).addScaledVector(dirSoleil, 20); soleilCab.target.updateMatrixWorld(); } composer.render(); majPupitre();
   } catch (err) { console.error(err); }
   requestAnimationFrame(boucle);
 }
