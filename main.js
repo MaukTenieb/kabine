@@ -1081,9 +1081,9 @@ function resoudreFrappe() {
   if (M.hp <= 0) { M.hp = 0; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); }
 }
 /* ================= laser frontal =================
-   portée 420 m, 0,45 s de charge visible et audible, 0,7 s de tir, 4 s de recharge, +30 de chaleur :
+   portée 420 m, 0,45 s de charge visible et audible, 1,6 s de tir (1er déc. 2026, plus présent ; +5 de chaleur en contrepartie), 4 s de recharge, +35 de chaleur :
    l'arme des cibles hors de portée du poing (volant en altitude, ouvrières), payée en chaleur */
-const LASER = { get portee() { return 420 + 60 * prog.amel.laser; }, charge: 0.45, tir: 0.7, recharge: 4, chaleur: 30 };
+const LASER = { get portee() { return 420 + 60 * prog.amel.laser; }, charge: 0.45, tir: 1.6, recharge: 4, chaleur: 35 };
 const rayon = new THREE.Group(); scene.add(rayon); rayon.visible = false;
 /* 1er déc. 2026 (Mauk Tenieb : « laser bioluminescent aux couleurs aléatoires de la Fauna Korhogo ») : à chaque tir, la teinte d'un des 18 Masks
    (palette canonique d'Insert Koin) ; cœur presque blanc, deux gaines aux bords fondus, ondes et points de lumière qui filent comme du plancton */
@@ -1100,10 +1100,20 @@ const matBio = (rayonRel, pente, gain) => new THREE.ShaderMaterial({ transparent
     float bouts=smoothstep(0.0,0.015,vUv.y)*smoothstep(1.0,0.97,vUv.y);
     vec3 col=mix(c,vec3(1.0),blanc*g);
     gl_FragColor=vec4(col*g*k*bouts*(onde+pt*1.6)*${gain.toFixed(1)},1.0);}` });
-const matCoeur = matBio(0.45, 2.0, 2.4), matHalo = matBio(0.0, 2.5, 2.0), matAura = matBio(0.0, 3.5, 0.9);
-const cyl = r => new THREE.CylinderGeometry(r, r, 1, 20, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
-const coeur = new THREE.Mesh(cyl(0.8), matCoeur), halo = new THREE.Mesh(cyl(2.4), matHalo), aura = new THREE.Mesh(cyl(6), matAura);
+const matCoeur = matBio(0.5, 1.6, 4.5), matHalo = matBio(0.0, 2.0, 2.8), matAura = matBio(0.0, 3.0, 0.8);
+/* faisceau effilé : fin à l'émetteur sous la vitre (z = 0), pleine largeur vers la cible (z = 1) ; la gaine ne voile plus la vue */
+const cyl = (r, base) => new THREE.CylinderGeometry(r, r * base, 1, 20, 8, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
+const coeur = new THREE.Mesh(cyl(2.2, 0.6), matCoeur), halo = new THREE.Mesh(cyl(6, 0.4), matHalo), aura = new THREE.Mesh(cyl(12, 0.18), matAura);
+let laserApres = 0; /* le rayon s'éteint en 0,35 s après le tir */
 rayon.add(coeur, halo, aura);
+/* 1er déc. 2026 : la lueur du tir inonde la cabine et la vitre ; brûlures à la teinte du tir, sur le sol et sur le monstre, éteintes en 4 s */
+const lueurCab = new THREE.PointLight(0xffffff, 0, 12, 1.2); lueurCab.position.set(0, 0.4, -2.2); cab.add(lueurCab);
+const tBrulure = new THREE.CanvasTexture(toile(64, 64, (g, w) => { const d = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); d.addColorStop(0, "rgba(255,255,255,1)"); d.addColorStop(0.35, "rgba(255,255,255,0.55)"); d.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = d; g.fillRect(0, 0, w, w); }));
+const brulures = [];
+function bruler(p, surMonstre) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tBrulure, color: teinteLaser.clone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(7 + Math.random() * 5);
+  if (surMonstre) { sp.position.copy(p); monstre.worldToLocal(sp.position); sp.scale.divideScalar(monstre.scale.x || 1); monstre.add(sp); } else { sp.position.copy(p); sp.position.y += 0.5; scene.add(sp); }
+  brulures.push({ sp, t: 0 }); if (brulures.length > 60) { const b = brulures.shift(); b.sp.parent?.remove(b.sp); b.sp.material.dispose(); } }
+function majBrulures(dt) { for (let i = brulures.length - 1; i >= 0; i--) { const b = brulures[i]; b.t += dt; b.sp.material.opacity = Math.max(0, 1 - b.t / 4) ** 1.5; if (b.t > 4) { b.sp.parent?.remove(b.sp); b.sp.material.dispose(); brulures.splice(i, 1); } } }
 const lueurImpact = new THREE.PointLight(0xff6a2a, 0, 90, 1.6); scene.add(lueurImpact);
 const laserDe = new THREE.Vector3(), laserA = new THREE.Vector3();
 function laser() {
@@ -1118,7 +1128,7 @@ function viseLaser() {
   return { oeil, vise };
 }
 function tirLaser() {
-  teinteLaser.set(FAUNA_TEINTES[Math.floor(Math.random() * FAUNA_TEINTES.length)]); { const hsl = {}; teinteLaser.getHSL(hsl); teinteLaser.setHSL(hsl.h, hsl.s, Math.max(hsl.l, 0.58)); } lueurImpact.color.copy(teinteLaser);
+  teinteLaser.set(FAUNA_TEINTES[Math.floor(Math.random() * FAUNA_TEINTES.length)]); { const hsl = {}; teinteLaser.getHSL(hsl); /* 3c : les Masks gris prennent leur teinte la plus lumineuse ; un gris pur devient un blanc lunaire */ if (hsl.s < 0.04) teinteLaser.setHSL(0.6, 0.35, 0.82); else teinteLaser.setHSL(hsl.h, Math.max(hsl.s, 0.8), Math.max(hsl.l, 0.6)); } lueurCab.color.copy(teinteLaser); lueurImpact.color.copy(teinteLaser);
   J.laserR = LASER.tir; J.laserT = LASER.recharge - 0.8 * prog.amel.laser; J.ch = Math.min(100, J.ch + chaud(LASER.chaleur)); J.laserTouche = false;
   Son.laser(); J.secousse += 0.6; rouge = Math.max(rouge, 0.25);
 }
@@ -1170,12 +1180,15 @@ function majLaser(dt) {
   if (J.laserT > 0) { J.laserT -= dt; if (J.laserT <= 0) { Son.bip(); document.querySelector('[data-k="laser"]')?.classList.remove("vide"); } }
   if (J.laserC > 0) { J.laserC -= dt; if (J.laserC <= 0) { tirLaser(); document.querySelector('[data-k="laser"]')?.classList.add("vide"); } }
   if (J.laserR > 0) { J.laserR -= dt; if (!J.laserTouche) J.laserTouche = testeLaser(J.laserR <= 0); }
-  const on = J.laserR > 0; rayon.visible = on;
-  if (on) { const L = laserDe.distanceTo(laserA), k = J.laserR / LASER.tir, f = 0.8 + Math.random() * 0.4;
-    rayon.position.copy(laserDe); rayon.lookAt(laserA); coeur.scale.set(f * (0.5 + k), f * (0.5 + k), L); halo.scale.set(f * (0.6 + k), f * (0.6 + k), L); aura.scale.set(0.8 + 0.4 * k, 0.8 + 0.4 * k, L);
-    const tl = performance.now() / 1000; for (const m of [matCoeur, matHalo, matAura]) { m.uniforms.t.value = tl; m.uniforms.L.value = L; m.uniforms.k.value = 0.35 + 0.9 * k; }
-    lueurImpact.position.copy(laserA); lueurImpact.intensity = 900 * k; if (Math.random() < dt * 20) etincelles(laserA, 1, teinteLaser); }
-  else lueurImpact.intensity = 0;
+  if (J.laserR > 0) laserApres = 0.35; else if (laserApres > 0) laserApres -= dt;
+  const on = J.laserR > 0 || laserApres > 0; rayon.visible = on;
+  if (on) { const L = laserDe.distanceTo(laserA), k = J.laserR > 0 ? 0.55 + 0.45 * J.laserR / LASER.tir : 0.55 * laserApres / 0.35, f = 0.85 + Math.random() * 0.3;
+    rayon.position.copy(laserDe); rayon.lookAt(laserA); coeur.scale.set(f * (0.4 + k), f * (0.4 + k), L); halo.scale.set(f * (0.5 + k), f * (0.5 + k), L); aura.scale.set(0.7 + 0.5 * k, 0.7 + 0.5 * k, L);
+    const tl = performance.now() / 1000; for (const m of [matCoeur, matHalo, matAura]) { m.uniforms.t.value = tl; m.uniforms.L.value = L; m.uniforms.k.value = 0.3 + 1.2 * k; }
+    lueurImpact.position.copy(laserA); lueurImpact.intensity = 2200 * k; lueurCab.intensity = 6 * k; if (J.laserR > 0 && Math.random() < dt * 30) etincelles(laserA, 2, teinteLaser);
+    if (J.laserR > 0 && Math.random() < dt * 12) bruler(laserA, J.laserTouche && M.etat !== "mort"); }
+  else { lueurImpact.intensity = 0; lueurCab.intensity = 0; }
+  majBrulures(dt);
 }
 function vannes() { if (mode !== "combat" || J.chute) return; if (J.eau <= 0) { ticket("Réserve d'eau vide."); Son.bip(); return; } J.eau--; lavage(); J.ch = Math.max(0, J.ch - 20); Son.vanne(); ticket("Vannes ouvertes."); }
 function esquive(dir) {
@@ -1600,6 +1613,8 @@ function tirerLore() { const o = OFFSPRING.slice().sort(() => Math.random() - 0.
 tirerLore();
 const ENNEMIS = [["lutteur", "Lutteur"], ["colosse", "Colosse"], ["volant", "Volant"], ["amphibie", "Amphibie"], ["colonie", "Colonie"]];
 const FORMES = [["hydre", "Hydre", "lutteur"], ["drake", "Drake", "lutteur"], ["orang", "Orang-outan", "colosse"], ["griffon", "Griffon", "volant"], ["wyverne", "Wyverne", "volant"], ["wyrm", "Wyrm", "amphibie"], ["squelette", "Squelette", "lutteur"], ["brasier", "Brasier", "lutteur"], ["pustule", "Pustuleux", "lutteur"], ["regenere", "Régénérant", "lutteur"], ["salamandre", "Salamandre", "amphibie"], ["givre", "Givre", "colosse"]];
+/* 1er déc. 2026 : ordre d'affichage du catalogue — les silhouettes proches (théropodes : squelette, brasier, pustuleux, régénérant) alternent avec les autres au lieu de se suivre */
+const FORMES_AFF = ["hydre", "squelette", "drake", "brasier", "orang", "pustule", "griffon", "regenere", "wyverne", "salamandre", "wyrm", "givre"].map(id => FORMES.find(f => f[0] === id));
 const NOMS = Object.fromEntries([...ENNEMIS, ...FORMES].map(e => [e[0], e[1]]));
 let choixForme = null;
 let choix = "partie";
@@ -1611,7 +1626,7 @@ const etoiles = (score, nuit) => { const k = Math.round(5 * clamp(score / (1000 
 function allumage() {
   mode = "allumage"; ecran.hidden = false; ecran.classList.add("titre");
   const carteE = (id, nom, img) => (nom = LORE[id] ? LORE[id][0] : nom, `<button class="ennemi${img ? "" : " ic"}${choix === id ? " fait" : ""}" data-choix="${id}" aria-label="${nom}">${img ? (VARIANTES[img] ? `<img src="img/c/${img}-0.jpg" alt="" data-v="${VARIANTES[img]}" data-i="0">` : `<img src="img/${img}.jpg" alt="">`) : id === "aleatoire" ? `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="#1d1f1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/><path d="M15 5h.01M18 8h.01M19 3h.01"/></svg>`}${img ? `<span>${nom}</span>` : ""}</button>`);
-  tirerLore(); tenirClavier = null; carte.innerHTML = `<div class="tete" aria-label="${NOM}">${svgP("cabine", "#ffe3a0", 1.6)}</div><div class="choix">${carteE("partie", "Kampaign", null)}${carteE("aleatoire", "⚄", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES.map(([id, n]) => carteE(id, n, id)).join("")}</div>
+  tirerLore(); tenirClavier = null; carte.innerHTML = `<div class="tete" aria-label="${NOM}">${svgP("cabine", "#ffe3a0", 1.6)}</div><div class="choix">${carteE("partie", "Kampaign", null)}${carteE("aleatoire", "⚄", null)}${ENNEMIS.map(([id, n]) => carteE(id, n, id)).join("")}${FORMES_AFF.map(([id, n]) => carteE(id, n, id)).join("")}</div>
   <div class="touches">${(tactile ? [["cou"], ["saut"], ["poing"], ["laser"], ["missile"], ["vapeur"]] : [["cou", souris(0)], ["recule", kb(["0:1"])], ["cote", kb(["1:0", "1:2"])], ["poing", souris(1)], ["laser", kb(["0:2"])], ["missile", kb(["sp"])], ["saut", kb(["2:3"])], ["vapeur", kb(["0:3"])]]).map(([k, t]) => `<div>${svgP(k === "recule" ? "avance" : k, k === "laser" ? "#e9a066" : k === "missile" ? "#c98a6a" : "#e3dccb")}${t || ""}</div>`).join("")}</div>
   ${prog.palmares.length ? `<details class="palm"><summary aria-label="Hall of Fame">${svgP("coupe", "#ffe3a0")}<b class="pt">${"<i></i>".repeat(Math.min(prog.victoires, 30))}</b></summary><ol>${prog.palmares.map(x => `<li>${x.forme ? `<img src="${VARIANTES[x.forme] ? `img/c/${x.forme}-0.jpg` : `img/${x.forme}.jpg`}" alt="">` : svgP("robot", "#ffe3a0")}${etoiles(x.score, x.nuit)}<b class="pt">${"<i></i>".repeat(Math.min(x.nuit, 12))}</b></li>`).join("")}</ol></details>` : ""}`;
   /* 29 nov. 2026 (Mauk Tenieb) : zéro bouton d'allumage — un clic sur une carte lance la partie */
