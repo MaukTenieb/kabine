@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c1016"><meta name="color-scheme" content="dark">
 <title>Kabine</title>
+<meta name="description" content="Kabine, also KorhoBot and BotRhogo: a KorhoBot game by Mauk Tenieb. You pilot a 55 m robot from its cab against giant monsters, inside a city.">
+<link rel="canonical" href="https://mauktenieb.github.io/kabine/">
 <link rel="stylesheet" href="../insertkoin/fonts.css">
 <style>[hidden]{display:none!important}
 /* DA de l'écosystème (insertkoin/DA.md) : salle #0b0908, ambre #ffa726, phosphore #ffe3a0, rouge d'action #c9302a ;
@@ -93,9 +95,7 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 .pad button.tir{color:#ffb070;box-shadow:inset 0 0 0 1px rgba(255,176,112,.6),0 2px 8px rgba(0,0,0,.45)!important;position:relative;overflow:hidden}.pad button.tir .mini{position:absolute;right:4px;top:4px;width:15px;height:15px;color:#e08a6a}
 .pad button.tir::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:0;background:#e08a6a}.pad button.tir.tient::after{animation:tient .45s linear forwards}@keyframes tient{to{width:100%}}.pad button.tir.long{color:#ff8a6a}
 .pad button.laser{color:#ffb070;box-shadow:inset 0 0 0 1px rgba(255,176,112,.6),0 2px 8px rgba(0,0,0,.45)!important}.pad button.laser.vide{opacity:.4}.pad button.missile{color:#ffc2a6;box-shadow:inset 0 0 0 1px rgba(255,170,140,.7),0 2px 8px rgba(0,0,0,.45)!important}.pad button.vannes{color:#8fd3ea;box-shadow:inset 0 0 0 1px rgba(143,211,234,.5),0 2px 8px rgba(0,0,0,.45)!important}.pad.d{grid-template-columns:repeat(2,54px)!important}.pad.g{grid-template-columns:repeat(3,50px)!important}}
-/* 1er déc. 2026 : rouleau des monstres (tambour vertical, une carte de face) et dé rose de l'écosystème */
-.choix.rou{display:flex;gap:12px;align-items:center;grid-template-columns:none}.choix.rou .col{display:flex;flex-direction:column;gap:10px;flex:0 0 22%}
-.choix.rou .col .ennemi{aspect-ratio:16/11;display:grid;place-items:center}.choix.rou .col .ennemi svg{width:56%;height:auto;padding:0}
+/* 1er déc. 2026 : dé rose de l'écosystème */
 .ennemi.de{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 18%,#3a2c22 0%,#21180f 55%,#120c08 100%);border-color:#4a3a2c;box-shadow:inset 0 1px 0 rgba(255,227,160,.16),inset 0 -10px 18px rgba(0,0,0,.55),inset 0 0 0 1px rgba(0,0,0,.5)}
 .ennemi.de::before{content:"";position:absolute;left:27%;right:27%;bottom:13%;height:16%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.75),rgba(0,0,0,0));filter:blur(2px)}
 .ennemi.de::after{content:"";position:absolute;inset:auto 12% 5% 30%;height:24%;aspect-ratio:auto;opacity:1;mix-blend-mode:screen;background:radial-gradient(closest-side,rgba(255,90,150,.55),rgba(255,90,150,0));animation:none}
@@ -104,12 +104,6 @@ button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid
 .ennemi.de.roule .dimg{transition:none;animation:rebond .7s cubic-bezier(.25,.8,.4,1) both}.ennemi.de.roule::before{animation:ombre .7s both}
 @keyframes rebond{0%{transform:translateY(-30%) rotate(0)}22%{transform:translateY(0) rotate(160deg) scaleY(.92)}38%{transform:translateY(-16%) rotate(250deg)}56%{transform:translateY(0) rotate(320deg) scaleY(.95)}70%{transform:translateY(-6%) rotate(350deg)}84%,100%{transform:translateY(0) rotate(360deg)}}
 @keyframes ombre{0%{transform:scale(.55);opacity:.35}22%{transform:scale(1);opacity:1}38%{transform:scale(.75);opacity:.6}56%,100%{transform:scale(1);opacity:1}}
-.rouleau{flex:1;position:relative;height:clamp(250px,46vh,420px);perspective:900px;overflow:hidden;touch-action:none;cursor:grab;outline:none;border-radius:8px;background:linear-gradient(#0d0a08,#1c1510 50%,#0d0a08);box-shadow:inset 0 0 0 2px #3a2f25,inset 0 18px 24px -12px #000,inset 0 -18px 24px -12px #000;-webkit-mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
-.rouleau:active{cursor:grabbing}.rouleau img{pointer-events:none;-webkit-user-drag:none;user-select:none}.tambour{position:absolute;left:6%;right:6%;top:50%;transform-style:preserve-3d}
-.tambour .ennemi{position:absolute;left:0;right:0;top:0;margin:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;transform-origin:50% 50%}
-.tambour .ennemi{translate:0 -50%}.tambour .ennemi.face{border-color:#ffa726;box-shadow:0 0 0 1px rgba(255,167,38,.4),0 8px 24px rgba(0,0,0,.6)}
-.rouleau::before,.rouleau::after{content:"";position:absolute;left:0;right:0;height:2px;z-index:2;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,167,38,.55),transparent)}.rouleau::before{top:calc(50% - var(--hc,0px) / 2 - 6px)}.rouleau::after{bottom:calc(50% - var(--hc,0px) / 2 - 6px)}
-@media (max-width:640px){.choix.rou .col{flex-basis:26%}.rouleau{height:clamp(220px,40vh,320px)}}
 html.ikbar .pad{bottom:calc(44px + max(10px,env(safe-area-inset-bottom)))}
 /* indications animées de la vitre (1er déc. 2026) */
 #signe{left:50%;top:50%;width:0!important;height:0!important;transform:none!important;opacity:1!important;animation:none!important;filter:none!important;z-index:6}
