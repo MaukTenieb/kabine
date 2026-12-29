@@ -37,6 +37,13 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne : dé rose translucide commun à tout l'écosystème (de.js d'Insert Koin), lancer en rebonds.
 - À vérifier : le dé dessiné sur la borne et dans Puck (dé flottant dessiné sur canevas).
 
+### 29 déc., 23 h 25 — pictogrammes, plante, Kamera
+- En ligne : demande de Mauk Tenieb : « enlever la plante et la Kamera de l'écran de jeu Kabine », « conserver la minibarre du bas », pictogrammes « envahissants ».
+- En ligne : règle « une information, un seul endroit ». Au doigt, laser et missiles se lisent sur leurs touches (jauge fine) et le bandeau central apparaît seulement en alerte ; à la souris, le bandeau garde les missiles. Le cou découvert se lit au cadre de la vitre.
+- En ligne : touches tactiles de même surface, cadre et fond retirés, signe réduit d'un tiers. Pupitre : signes réduits, un seul message effacé en trois secondes, feuille du calendrier retirée.
+- En ligne : laser redessiné (trait et éclat) ; l'ancien signe à boîtier ressemblait à une caméra. Remplace le doublement des pictogrammes du pupitre fait le matin.
+- En ligne (insertkoin, borne-responsive.css) : toit de la borne (plante, Kamera) invisible dès qu'un programme s'ouvre.
+
 ### Monde
 - En ligne : voitures et autobus sur les boulevards du combat, garées ou abandonnées en travers ; arbres sur les terre-pleins.
 - En ligne : peau du monstre projetée à l'échelle réelle, relief tiré de la texture, ventre et pattes sombres, boue jusqu'à 8 m.

@@ -11,7 +11,7 @@ const PICG = {}, PICG_ROT = {};
 const gSvg = (k, c = "currentColor", taille = "") => `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"${taille} aria-hidden="true"><path d="${PIC_C[k]}"/></svg>`;
 const P2D = {};
 /* 1er déc. 2026 : console (pupitre, bandeau) au trait, deux ou trois traits par symbole, grille 24 ; les silhouettes pleines restent pour les touches et le menu */
-const PIC_C = {"surchauffe": "M10 14V5a2 2 0 0 1 4 0v9M12 21a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM12 9v6", "laser": "M2 8h6v8H2zM8 12h6M18 12h4M17 9l2.5-3M17 15l2.5 3M14.5 7.5V5M14.5 16.5V19", "missile": "M13 5c3-2.5 7-2 7-2s.5 4-2 7l-7 7-5-5zM8.5 9.5L4 10l-1 3.5 3-.5M14.5 15.5L14 20l-3.5 1 .5-3M6 15l-3 3M9 18l-3 3M15.5 8.5h.01", "baril": "M7 3h10c2 3 2 15 0 18H7c-2-3-2-15 0-18zM6 9h12M6 15h12", "monstre": "M5 3l3 6M19 3l-3 6M6 9h12v6l-4 5h-4l-4-5zM10 13h.01M14 13h.01", "lame": "M5 19L17 7M17 7l3-3M14 4l6 6M4 20l2-2", "poing": "M5 11a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 3 1.7V15a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM5 15h6", "cou": "M12 2v4M12 18v4M2 12h4M18 12h4M12 18a6 6 0 1 0 0-12a6 6 0 0 0 0 12zM12 12h.01", "esquive": "M2 12h20M6.5 7.5L2 12l4.5 4.5M17.5 7.5L22 12l-4.5 4.5", "recule": "M6 5l6 6 6-6M6 12l6 6 6-6", "avance": "M6 19l6-6 6 6M6 12l6-6 6 6", "vapeur": "M6 21c-2.5-3 2.5-5 0-9s2.5-5 0-9M12 21c-2.5-3 2.5-5 0-9s2.5-5 0-9M18 21c-2.5-3 2.5-5 0-9s2.5-5 0-9", "attends": "M9 5v14M15 5v14", "givre": "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5", "elec": "M13 3L6 13h5l-1 8 7-10h-5z", "feu": "M12 21c4 0 6-3 6-6 0-4-3-6-4-10-2 3-3 4-3 6-1-1-2-2-2-3-2 2-3 4-3 7 0 3 2 6 6 6z", "pus": "M10 4c-3 5-5 7-5 10a5 5 0 0 0 10 0c0-3-2-5-5-10zM19 6v.01M19 12v.01", "choc": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M19 19l-3.5-3.5M19 5l-3.5 3.5M5 19l3.5-3.5", "patte": "M9 3c-1 5-3 8-5 10M15 3c-1 7-4 12-8 17M20 6c-1 6-4 10-8 14", "abattu": "M5 3l3 6M19 3l-3 6M6 9h12v6l-4 5h-4l-4-5zM3 21L21 3", "chute": "M4 4c8 0 12 5 12 12M12 12l4 4 4-4M3 21h18", "radio": "M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8", "repousse": "M12 21V10M12 14C7 14 5 11 5 6c5 0 7 3 7 8M18 3v6M15 6h6", "garde": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", "saut": "M4 21h16M12 17V3M6.5 8.5L12 3l5.5 5.5", "pilon": "M12 3v11M8 10l4 4 4-4M3 18h18M5 21l2-2M19 21l-2-2", "robot": "M12 2v3M7 5h10v7H7zM10 8.5v.01M14 8.5v.01M5 15h14v6H5z", "gauche": "M19 12H5M11 6l-6 6 6 6", "droite": "M5 12h14M13 6l6 6-6 6", "refroid": "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5", "blindage": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", "missiles": "M3 12h3M6 9h9l5 3-5 3H6zM9 9L7 5M9 15l-2 4", "air": "M3 20h18M5 17C7 6 17 6 19 17M15 15l4 2 1-4", "releve": "M6 19l6-6 6 6M6 12l6-6 6 6", "loin": "M6 19l6-6 6 6M6 12l6-6 6 6", "cautere": "M12 21c4 0 6-3 6-6 0-4-3-6-4-10-2 3-3 4-3 6-1-1-2-2-2-3-2 2-3 4-3 7 0 3 2 6 6 6z", "corps": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M19 19l-3.5-3.5M19 5l-3.5 3.5M5 19l3.5-3.5", "plaie": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M19 19l-3.5-3.5M19 5l-3.5 3.5M5 19l3.5-3.5", "saisie": "M5 11a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 3 1.7V15a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM5 15h6"};
+const PIC_C = {"surchauffe": "M10 14V5a2 2 0 0 1 4 0v9M12 21a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7zM12 9v6", "laser": "M2 12h11M17 5v3.5M17 15.5V19M20.2 8.8l1.8-1.8M20.2 15.2l1.8 1.8M13.8 8.8L12 7M13.8 15.2L12 17M20.5 12H22", "missile": "M13 5c3-2.5 7-2 7-2s.5 4-2 7l-7 7-5-5zM8.5 9.5L4 10l-1 3.5 3-.5M14.5 15.5L14 20l-3.5 1 .5-3M6 15l-3 3M9 18l-3 3M15.5 8.5h.01", "baril": "M7 3h10c2 3 2 15 0 18H7c-2-3-2-15 0-18zM6 9h12M6 15h12", "monstre": "M5 3l3 6M19 3l-3 6M6 9h12v6l-4 5h-4l-4-5zM10 13h.01M14 13h.01", "lame": "M5 19L17 7M17 7l3-3M14 4l6 6M4 20l2-2", "poing": "M5 11a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 3 1.7V15a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM5 15h6", "cou": "M12 2v4M12 18v4M2 12h4M18 12h4M12 18a6 6 0 1 0 0-12a6 6 0 0 0 0 12zM12 12h.01", "esquive": "M2 12h20M6.5 7.5L2 12l4.5 4.5M17.5 7.5L22 12l-4.5 4.5", "recule": "M6 5l6 6 6-6M6 12l6 6 6-6", "avance": "M6 19l6-6 6 6M6 12l6-6 6 6", "vapeur": "M6 21c-2.5-3 2.5-5 0-9s2.5-5 0-9M12 21c-2.5-3 2.5-5 0-9s2.5-5 0-9M18 21c-2.5-3 2.5-5 0-9s2.5-5 0-9", "attends": "M9 5v14M15 5v14", "givre": "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5", "elec": "M13 3L6 13h5l-1 8 7-10h-5z", "feu": "M12 21c4 0 6-3 6-6 0-4-3-6-4-10-2 3-3 4-3 6-1-1-2-2-2-3-2 2-3 4-3 7 0 3 2 6 6 6z", "pus": "M10 4c-3 5-5 7-5 10a5 5 0 0 0 10 0c0-3-2-5-5-10zM19 6v.01M19 12v.01", "choc": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M19 19l-3.5-3.5M19 5l-3.5 3.5M5 19l3.5-3.5", "patte": "M9 3c-1 5-3 8-5 10M15 3c-1 7-4 12-8 17M20 6c-1 6-4 10-8 14", "abattu": "M5 3l3 6M19 3l-3 6M6 9h12v6l-4 5h-4l-4-5zM3 21L21 3", "chute": "M4 4c8 0 12 5 12 12M12 12l4 4 4-4M3 21h18", "radio": "M12 12h.01M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8", "repousse": "M12 21V10M12 14C7 14 5 11 5 6c5 0 7 3 7 8M18 3v6M15 6h6", "garde": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", "saut": "M4 21h16M12 17V3M6.5 8.5L12 3l5.5 5.5", "pilon": "M12 3v11M8 10l4 4 4-4M3 18h18M5 21l2-2M19 21l-2-2", "robot": "M12 2v3M7 5h10v7H7zM10 8.5v.01M14 8.5v.01M5 15h14v6H5z", "gauche": "M19 12H5M11 6l-6 6 6 6", "droite": "M5 12h14M13 6l6 6-6 6", "refroid": "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5", "blindage": "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z", "missiles": "M3 12h3M6 9h9l5 3-5 3H6zM9 9L7 5M9 15l-2 4", "air": "M3 20h18M5 17C7 6 17 6 19 17M15 15l4 2 1-4", "releve": "M6 19l6-6 6 6M6 12l6-6 6 6", "loin": "M6 19l6-6 6 6M6 12l6-6 6 6", "cautere": "M12 21c4 0 6-3 6-6 0-4-3-6-4-10-2 3-3 4-3 6-1-1-2-2-2-3-2 2-3 4-3 7 0 3 2 6 6 6z", "corps": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M19 19l-3.5-3.5M19 5l-3.5 3.5M5 19l3.5-3.5", "plaie": "M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.5M19 19l-3.5-3.5M19 5l-3.5 3.5M5 19l3.5-3.5", "saisie": "M5 11a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 4 0a2 2 0 0 1 3 1.7V15a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM5 15h6"};
 /* ================= langue : français / anglais ================= 
    le jeu écrit en français ; à l'affichage, un dictionnaire remplace chaque phrase connue (DOM, étiquettes, écran avionique) */
 const EN = {
@@ -1641,7 +1641,7 @@ function dessineTdb() {
     tr(J.jambes, () => { tg.moveTo(x0 - 20, y0 + 150); tg.lineTo(x0 - 28, y0 + 212); tg.moveTo(x0 + 20, y0 + 150); tg.lineTo(x0 + 28, y0 + 212); });
     tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0 - 110, 286, 220, 22); tg.fillStyle = etat(J.structure); tg.fillRect(x0 - 108, 288, 216 * clamp(J.structure / 100, 0, 1), 18); }
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
-  { const pp = tdbPortrait ? 92 : 72, x = 352 + pp / 2 - 18, w = 798 - x, z = x + pp / 2 + 4; /* 29 déc. 2026 : pictogrammes deux fois plus grands, jauges à leur suite */
+  { const pp = tdbPortrait ? 60 : 46, x = 352 + pp / 2 - 18, w = 798 - x, z = x + pp / 2 + 26; /* 29 déc. 2026, 23 h 25 (Mauk Tenieb : pictogrammes « envahissants ») : la jauge parle, le signe la nomme en petit */
     pic("surchauffe", x + 18, 58, pp, J.ch > 90 ? AV.r : AV.b, 6); const k = clamp(J.ch / 100, 0, 1);
     tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(z, 40, x + w - z, 36);
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(z + 2, 42, (x + w - z - 4) * k, 32);
@@ -1673,15 +1673,15 @@ function dessineTdb() {
     for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.a; tg.fillRect(1300 + i * 20, 284, 11, 26); } }
   /* 5. vie du monstre (1er déc. 2026) : tête cornue + jauge ; trait au seuil de mutation (35 %) ; puis sismographe raccourci */
   { const x = 1660, k = M.hpMax ? clamp(M.hp / M.hpMax, 0, 1) : 1, coul = k < 0.35 ? AV.r : k < 0.6 ? AV.a : AV.v;
-    pic("monstre", x + 40, 70, 76, coul, 6); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
+    pic("monstre", x + 44, 70, 56, coul, 5); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
     tg.fillStyle = coul; tg.fillRect(x + 92, 40, 280 * k, 60); tg.fillStyle = AV.b; tg.fillRect(x + 88 + 288 * 0.35, 26, 4, 88); }
   { const x = 1660, w = 380, y = 130, h = 160; tg.strokeStyle = "#1f3d2b"; tg.lineWidth = 2;
     for (let i = 0; i <= 8; i++) { tg.beginPath(); tg.moveTo(x, y + i * h / 8); tg.lineTo(x + w, y + i * h / 8); tg.stroke(); }
     for (let i = 0; i <= 10; i++) { tg.beginPath(); tg.moveTo(x + i * w / 10, y); tg.lineTo(x + i * w / 10, y + h); tg.stroke(); }
     tg.strokeStyle = M.etat === "charge" ? AV.a : AV.v; tg.lineWidth = 6; tg.beginPath(); seis.forEach((v, i) => { const px = x + i * w / 120, py = y + h / 2 + clamp(v, -110, 110) * h / 240; i ? tg.lineTo(px, py) : tg.moveTo(px, py); }); tg.stroke(); }
   /* 6. messages : le plus récent en blanc, les autres s'éteignent ; ligne trop longue : défilement sur place */
-  { const now = performance.now(); signesH.forEach((g, i) => { const age = (now - g.t) / 1000; tg.globalAlpha = Math.max(0.4, 1 - i * 0.2 - Math.max(0, age - 6) * 0.1);
-      const t = i ? 78 : 138, x = i ? 2480 : 2240, y = i ? 66 + (i - 1) * 94 : TDB_H / 2; pic(g.k, x, y, t, i ? AV.g : COUL_S[g.c], i ? 5 : 8); }); tg.globalAlpha = 1; }
+  /* 29 déc. 2026 : un seul signe, le dernier, effacé en trois secondes ; l'historique en gris disparaît */
+  { const g = signesH[0], age = g ? (performance.now() - g.t) / 1000 : 9; if (age < 3) { tg.globalAlpha = Math.min(1, 3 - age); pic(g.k, 2320, TDB_H / 2, 104, COUL_S[g.c], 6); tg.globalAlpha = 1; } }
   /* 7. heure, date, ciel réel du joueur, durée du combat */
   { const now = new Date(), cx = 2715, cy = 160, R = 100, h = now.getHours() % 12 + now.getMinutes() / 60, mi = now.getMinutes() + now.getSeconds() / 60, sec = Math.floor((performance.now() - J.debut) / 1000);
     tg.strokeStyle = AV.g; tg.lineWidth = 5; tg.beginPath(); tg.arc(cx, cy, R, 0, 7); tg.stroke();
@@ -1689,12 +1689,11 @@ function dessineTdb() {
     const aig = (a, l, lw, c) => { tg.strokeStyle = c; tg.lineWidth = lw; tg.beginPath(); tg.moveTo(cx, cy); tg.lineTo(cx + Math.sin(a) * l, cy - Math.cos(a) * l); tg.stroke(); };
     aig(h * Math.PI / 6, R * 0.55, 13, AV.b); aig(mi * Math.PI / 30, R * 0.82, 9, AV.b); tg.fillStyle = AV.b; tg.beginPath(); tg.arc(cx, cy, 9, 0, 7); tg.fill();
     tg.strokeStyle = AV.a; tg.lineWidth = 8; tg.beginPath(); tg.arc(cx, cy, R + 14, -Math.PI / 2, -Math.PI / 2 + Math.min(1, sec / 600) * Math.PI * 2); tg.stroke();
-    /* calendrier républicain : douze mois en anneau, le mois en cours éclairé, un point pour le jour ; au centre, l'emblème du jour (plante, animal les quintidis, outil les décadis) */
+    /* calendrier républicain : douze mois en anneau, le mois en cours éclairé, un point pour le jour  ; centre vide (29 déc. 2026, Mauk Tenieb : la plante quitte l'écran de jeu) */
     const rp = repJour(now), rx = 2915, ry = 104, rr = 50;
     for (let m = 0; m < 12; m++) { tg.strokeStyle = m === rp.m ? AV.c : "#46525a"; tg.lineWidth = 14; tg.beginPath(); tg.arc(rx, ry, rr, -Math.PI / 2 + m * Math.PI / 6 + 0.04, -Math.PI / 2 + (m + 1) * Math.PI / 6 - 0.04); tg.stroke(); }
     { const a = -Math.PI / 2 + (rp.m + (rp.j - 0.5) / 30) * Math.PI / 6; tg.fillStyle = AV.b; tg.beginPath(); tg.arc(rx + Math.cos(a) * (rr + 16), ry + Math.sin(a) * (rr + 16), 7, 0, 7); tg.fill(); }
-    pic(rp.j % 10 === 0 ? "outil" : rp.j % 5 === 0 ? "animal" : "plante", rx, ry, 52, AV.c, 4);
-    pic(METEO.k, 2866, 246, 84, AV.b, 6);
+    pic(METEO.k, 2866, 246, 60, AV.b, 5);
     if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(2915, 236, 60, 28); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2918, 239, 54 * clamp((METEO.t + 10) / 50, 0.04, 1), 22); } }
   /* dalle 2D posée sur la vitre du pupitre : paysage d'un tenant ; portrait en deux rangées, zones 1 à 4 en haut, 5 à 7 en bas, centrées, aucune zone écartée */
   const k = pupK; pg2.setTransform(1, 0, 0, 1, 0, 0);
@@ -1703,16 +1702,19 @@ function dessineTdb() {
   const lu = pg2.createLinearGradient(0, 0, pup.width * 0.6, pup.height); lu.addColorStop(0, "rgba(255,255,255,0.06)"); lu.addColorStop(0.5, "rgba(255,255,255,0)"); pg2.fillStyle = lu; pg2.fillRect(0, 0, pup.width, pup.height);
   majHud();
 }
-const hud = $("hud");
+const hud = $("hud"), tLaser = document.querySelector(".pad .laser"), tMissile = document.querySelector(".pad .missile");
 function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.laserC <= 0;
   const pi = k => (PIC_C[k] || !PICG[k]) ? `<svg viewBox="0 0 24 24" width="1.75em" height="1.75em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC_C[k] || PIC[k]}"/></svg>` : gSvg(k, "currentColor", ' width="1.75em" height="1.75em"');
   const jg = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`, pts = (n, max) => `<b class="pt">${"<i></i>".repeat(Math.max(0, n))}${"<i class=v></i>".repeat(Math.max(0, max - n))}</b>`;
   hud.innerHTML = (J.ch > 75 ? `<span class="${J.ch > 90 ? "r" : "a"}">${pi("surchauffe")}${jg(J.ch / 100, J.ch > 90 ? "#ff4636" : "#ffa726")}</span>` : "")
-    + `<span class="${pret ? "" : "e"}">${pi("laser")}${pret ? "" : jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`
+    /* 29 déc. 2026 : une information, un seul endroit — au doigt, laser et missiles se lisent sur leurs touches ; à la souris, le laser seulement pendant sa recharge */
+    + (tactile || pret ? "" : `<span class="e">${pi("laser")}${jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`)
     + (J.eau ? "" : `<span class="r">${pi("baril")}</span>`)
-    + `<span class="${J.mis ? "" : "e"}">${pi("missile")}${J.mis ? pts(J.mis, nbMis()) : jg(1 - J.misT / (12 - 2 * prog.amel.missiles), "#ffe3a0")}</span>`
-    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / (25 + 8 * prog.amel.lame), "#ffa726")}</span>` : J.coups ? `<span class="e">${pi("poing")}${pts(J.coups, 6 - prog.amel.lame)}</span>` : "")
-    + (M.faible > 0 ? `<span class="r">${pi("cou")}</span>` : ""); }
+    + (tactile ? "" : `<span class="${J.mis ? "" : "e"}">${pi("missile")}${J.mis ? pts(J.mis, nbMis()) : jg(1 - J.misT / (12 - 2 * prog.amel.missiles), "#ffe3a0")}</span>`)
+    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / (25 + 8 * prog.amel.lame), "#ffa726")}</span>` : ""); /* le cou découvert se lit au cadre qui se verrouille sur la vitre */
+  hud.hidden = !hud.innerHTML;
+  if (tactile) { const jl = pret ? 1 : J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, jm = J.mis ? J.mis / nbMis() : 1 - J.misT / (12 - 2 * prog.amel.missiles);
+    for (const [e, k, v] of [[tLaser, jl, !pret], [tMissile, jm, !J.mis]]) if (e) { e.style.setProperty("--j", clamp(k, 0, 1).toFixed(2)); e.classList.toggle("attend", !!v); } } }
 
 /* ================= météo réelle (hors page hébergée) ================= */
 const METEO = { k: "nuage", t: null };
