@@ -32,7 +32,8 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - À vérifier : laser bioluminescent aux couleurs tirées parmi les Masks, faisceau présent, brûlures au sol et sur le monstre ; moins de fumée au tir des missiles.
 
 ### Menu
-- En ligne : rouleau vertical des monstres, une carte de face, inertie, cran sonore, molette et flèches.
+- En ligne (29 déc.) : catalogue entier d'un regard — dix-sept monstres et le dé, sans défilement sur cinq formats (320 × 568 à 1366 × 768), un toucher lance la partie ; remplace le rouleau du 1er déc. (Mauk Tenieb : sélection « bordélique en termes d'efficacité »).
+- En ligne (29 déc.) : laser, missile, saut, esquive et vapeur redessinés, une seule source pour le pupitre, le bandeau et les touches ; pictogrammes du pupitre doublés, signe d'alerte réduit d'un quart ; touches tactiles à la mesure de l'écran.
 - En ligne : dé rose translucide commun à tout l'écosystème (de.js d'Insert Koin), lancer en rebonds.
 - À vérifier : le dé dessiné sur la borne et dans Puck (dé flottant dessiné sur canevas).
 

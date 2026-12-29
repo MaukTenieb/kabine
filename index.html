@@ -126,6 +126,24 @@ html.ikbar .pad{bottom:calc(44px + max(10px,env(safe-area-inset-bottom)))}
 @keyframes chauffe{0%{opacity:0}15%{opacity:1}100%{opacity:0}}@keyframes monte{0%{transform:translateY(35%) scaleX(.8)}100%{transform:translateY(-45%) scaleX(1.3);opacity:0}}
 .crochet.verrou{animation:verrou .55s cubic-bezier(.2,1.5,.4,1) both}@keyframes verrou{0%{transform:translate(-50%,-50%) scale(2.4) rotate(45deg);opacity:.2}100%{transform:translate(-50%,-50%) scale(1) rotate(0);opacity:1}}
 @media (prefers-reduced-motion:reduce){#signe.vu i,#chauffe.vu,.crochet.verrou{animation-duration:.01s!important;animation-iteration-count:1!important}}
+
+/* 29 déc. 2026 (Mauk Tenieb) : mise en page à la mesure de l'écran — catalogue entier d'un regard, touches et bandeau proportionnés */
+.ecran.titre{padding:clamp(8px,2vmin,22px);place-items:stretch center}
+.ecran.titre .carte{max-width:min(1180px,100%);min-height:100%;display:flex;flex-direction:column;gap:clamp(6px,1.2vmin,12px)}
+.ecran.titre .tete svg{width:clamp(40px,8vmin,72px)}@media (max-height:700px){.ecran.titre .tete{display:none}}
+.camp{display:grid}.camp .ennemi{min-height:clamp(44px,8vmin,72px);place-items:center;grid-template-rows:1fr}.camp .ennemi.ic svg{width:auto!important;height:clamp(28px,5vmin,44px)!important;aspect-ratio:1!important;padding:0!important;background:none}
+.cata{flex:1 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,minmax(54px,1fr));gap:clamp(5px,1vmin,10px)}
+@media (orientation:portrait){.cata{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(6,minmax(54px,1fr))}}
+.cata .ennemi{display:block;position:relative;min-width:0;min-height:0;width:100%;height:100%;align-self:stretch;contain:size}.cata .ennemi img:not(.dimg){position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover}.cata .ennemi::after{aspect-ratio:auto;bottom:0}
+.cata .ennemi.ic{display:grid;place-items:center}.cata .dimg{position:absolute;inset:0;margin:auto;width:auto;height:min(66%,96px)}
+.cata .ennemi:focus-visible{border-color:#ffa726;outline:2px solid #ffa726;outline-offset:1px}@media (hover:hover){.cata .ennemi:hover{border-color:#ffa726;box-shadow:0 0 0 1px #ffa726,0 6px 18px rgba(0,0,0,.6)}}
+.ecran.titre .touches{margin:0;gap:6px;grid-template-columns:repeat(auto-fit,minmax(64px,1fr))!important}.ecran.titre .touches>div{padding:8px 4px!important}.ecran.titre .touches>div>svg:first-child{width:clamp(24px,4vmin,32px);height:clamp(24px,4vmin,32px)}
+:root{--tp:clamp(44px,min(13.4vmin,7.6vh),84px)}
+@media (pointer:coarse){.pad{gap:calc(var(--tp)*.15)!important}.pad.g{grid-template-columns:repeat(3,var(--tp))!important}.pad.d{grid-template-columns:repeat(2,var(--tp))!important}
+.pad button,.pad button.gros{min-width:0;min-height:var(--tp)}.pad.d button.gros{min-height:calc(var(--tp)*1.25)}.pad button svg{width:calc(var(--tp)*.58);height:calc(var(--tp)*.58)}.pad button.gros svg{width:calc(var(--tp)*.8);height:calc(var(--tp)*.8)}}
+@media (pointer:coarse) and (orientation:landscape){:root{--tp:clamp(44px,13.4vh,84px)}}
+#hud{font-size:clamp(10px,1.1vmin + 5px,17px)}
+.ecran.titre .touches .kb{width:auto;max-width:100%;height:clamp(22px,3.6vmin,30px)}
 </style>
 <script src="../insertkoin/de.js" defer></script></head>
 <body>
