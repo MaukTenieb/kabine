@@ -1061,7 +1061,7 @@ const SIGNES = [[/trop loin/, "avance", "b"], [/^QG/, "radio", "b"], [/cou à d�
   [/cautéris/, "cautere", "a"], [/agrippe/, "poing", "r"], [/Prise desserrée/, "saisie", "a"], [/Lame/, "lame", "a"], [/issile/, "missile", "b"], [/s'effondre|abattue/, "abattu", "a"], [/Réserve/, "baril", "r"], [/garde|Bouclier/, "garde", "b"], [/Feinte/, "attends", "a"],
   [/En l'air/, "air", "b"], [/Chute/, "chute", "r"], [/relevé/, "releve", "b"], [/Surchauffe/, "vapeur", "r"], [/Brûlure/, "surchauffe", "r"], [/[Pp]us|gorge s'allume en vert/, "pus", "r"], [/[Gg]ivre|gèle/, "givre", "r"], [/Décharge|Arcs/, "elec", "r"], [/rougeoie/, "feu", "r"],
   [/Laser|faisceau/, "laser", "b"], [/Vapeur|Vannes/, "vapeur", "b"], [/[Rr]ecule|Recul/, "recule", "r"], [/pas de côté|bouillonne/, "esquive", "r"], [/[Cc]harge|bondir|ramasse|pique|se dresse/, "esquive", "r"], [/Impact :|gueule claque|Coup de queue|serres|Retombée/, "choc", "r"], [/Impact sur le corps|biais|glisse|frôle|côté|vide|manque|s'éteint|retombe/, "corps", "b"]];
-const COUL_S = { r: "#ff4636", a: "#ffa726", b: "#e9edf0" }, signesH = [];
+const COUL_S = { r: "#ff3b28", a: "#ffb300", b: "#ffffff" }, signesH = [];
 const svgP = (k, c = "currentColor", w = 2) => PIC_C[k] ? gSvg(k, c) : `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
 /* 1er déc. 2026 : sur la vitre, seulement le geste à faire tout de suite (esquive, recul, poing, vannes) et l'ouverture du cou ; tout le reste s'affiche au pupitre */
 const VITRE_S = new Set(["esquive", "recule", "poing", "vapeur", "cou"]);
@@ -1642,15 +1642,15 @@ function dessineTdb() {
     tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0 - 110, 286, 220, 22); tg.fillStyle = etat(J.structure); tg.fillRect(x0 - 108, 288, 216 * clamp(J.structure / 100, 0, 1), 18); }
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
   { const pp = tdbPortrait ? 60 : 46, x = 352 + pp / 2 - 18, w = 798 - x, z = x + pp / 2 + 26; /* 29 déc. 2026, 23 h 25 (Mauk Tenieb : pictogrammes « envahissants ») : la jauge parle, le signe la nomme en petit */
-    pic("surchauffe", x + 18, 58, pp, J.ch > 90 ? AV.r : AV.b, 6); const k = clamp(J.ch / 100, 0, 1);
+    pic("surchauffe", x + 18, 58, pp, J.ch > 90 ? AV.r : "#ff7a2e", 7); const k = clamp(J.ch / 100, 0, 1);
     tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(z, 40, x + w - z, 36);
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(z + 2, 42, (x + w - z - 4) * k, 32);
     tg.fillStyle = AV.r; tg.fillRect(z + (x + w - z) * 0.9, 34, 3, 48);
     for (let i = 0; i <= 10; i++) { tg.fillStyle = AV.g; tg.fillRect(z - 1 + (x + w - z) * i / 10, 78, 4, i % 5 ? 12 : 22); }
-    pic("laser", x + 18, 166, pp, J.laserT <= 0 && J.laserC <= 0 ? AV.c : AV.g, 6);
+    pic("laser", x + 18, 166, pp, J.laserT <= 0 && J.laserC <= 0 ? "#ff9a1a" : AV.g, 7);
     const pret = J.laserT <= 0 ? 1 : 1 - J.laserT / LASER.recharge;
     tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(z, 154, x + w - z, 30); tg.fillStyle = J.laserC > 0 ? AV.a : pret >= 1 ? AV.c : "#2b5566"; tg.fillRect(z + 2, 156, (x + w - z - 4) * clamp(J.laserC > 0 ? 1 - J.laserC / LASER.charge : pret, 0, 1), 26);
-    pic("baril", x + 18, 262, pp * 0.9, J.eau ? AV.a : AV.r, 6);
+    pic("baril", x + 18, 262, pp * 0.9, J.eau ? "#ffb300" : AV.r, 7);
     for (let i = 0; i < 8; i++) { tg.strokeStyle = AV.g; tg.strokeRect(z + i * (x + w - z) / 8, 240, (x + w - z) / 8 - 9, 38); if (i < J.eau) { tg.fillStyle = "#c8781e"; tg.fillRect(z + 4 + i * (x + w - z) / 8, 244, (x + w - z) / 8 - 17, 30); tg.fillStyle = "#1a0f06"; tg.fillRect(z + 4 + i * (x + w - z) / 8, 244, (x + w - z) / 8 - 17, 11); } } }
   /* 3. assiette : horizon artificiel, la maquette penche avec l'équilibre ; barre de relevage en cas de chute */
   { const cx = 1040, cy = 160, R = 120, a = clamp(J.eq, -1, 1) * 0.6 + (J.chute ? 1.1 : 0);
@@ -1673,7 +1673,7 @@ function dessineTdb() {
     for (let i = 0; i < Math.min(nuitN, 12); i++) { tg.fillStyle = AV.a; tg.fillRect(1300 + i * 20, 284, 11, 26); } }
   /* 5. vie du monstre (1er déc. 2026) : tête cornue + jauge ; trait au seuil de mutation (35 %) ; puis sismographe raccourci */
   { const x = 1660, k = M.hpMax ? clamp(M.hp / M.hpMax, 0, 1) : 1, coul = k < 0.35 ? AV.r : k < 0.6 ? AV.a : AV.v;
-    pic("monstre", x + 44, 70, 56, coul, 5); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
+    pic("monstre", x + 44, 70, 56, k < 0.35 ? AV.r : k < 0.6 ? AV.a : "#ffd21f", 7); tg.strokeStyle = AV.g; tg.lineWidth = 3; tg.strokeRect(x + 88, 36, 288, 68);
     tg.fillStyle = coul; tg.fillRect(x + 92, 40, 280 * k, 60); tg.fillStyle = AV.b; tg.fillRect(x + 88 + 288 * 0.35, 26, 4, 88); }
   { const x = 1660, w = 380, y = 130, h = 160; tg.strokeStyle = "#1f3d2b"; tg.lineWidth = 2;
     for (let i = 0; i <= 8; i++) { tg.beginPath(); tg.moveTo(x, y + i * h / 8); tg.lineTo(x + w, y + i * h / 8); tg.stroke(); }
@@ -1693,7 +1693,7 @@ function dessineTdb() {
     const rp = repJour(now), rx = 2915, ry = 104, rr = 50;
     for (let m = 0; m < 12; m++) { tg.strokeStyle = m === rp.m ? AV.c : "#46525a"; tg.lineWidth = 14; tg.beginPath(); tg.arc(rx, ry, rr, -Math.PI / 2 + m * Math.PI / 6 + 0.04, -Math.PI / 2 + (m + 1) * Math.PI / 6 - 0.04); tg.stroke(); }
     { const a = -Math.PI / 2 + (rp.m + (rp.j - 0.5) / 30) * Math.PI / 6; tg.fillStyle = AV.b; tg.beginPath(); tg.arc(rx + Math.cos(a) * (rr + 16), ry + Math.sin(a) * (rr + 16), 7, 0, 7); tg.fill(); }
-    pic(METEO.k, 2866, 246, 60, AV.b, 5);
+    pic(METEO.k, 2866, 246, 60, "#7fe0ff", 6);
     if (METEO.t !== null) { tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(2915, 236, 60, 28); tg.fillStyle = METEO.t < 0 ? AV.c : METEO.t > 28 ? AV.r : AV.a; tg.fillRect(2918, 239, 54 * clamp((METEO.t + 10) / 50, 0.04, 1), 22); } }
   /* dalle 2D posée sur la vitre du pupitre : paysage d'un tenant ; portrait en deux rangées, zones 1 à 4 en haut, 5 à 7 en bas, centrées, aucune zone écartée */
   const k = pupK; pg2.setTransform(1, 0, 0, 1, 0, 0);

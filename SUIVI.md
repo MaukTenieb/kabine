@@ -48,6 +48,9 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne : le regard levé au doigt restait au plafond, pupitre hors de l'écran ; il revient seul à sa hauteur de repos une seconde après le geste, et sa montée se limite à 0,4 rad.
 - En ligne : fond sombre à 68 % sous chaque signe tactile ; les signes du 29 déc. se perdaient sur les poings clairs. Leçon : tester un signe sur le fond le plus clair du jeu, de jour, après un glissement du regard.
 
+### 30 déc., 9 h 13 — pictogrammes « plus vifs » (Mauk Tenieb ; le jeu « est bien »)
+- En ligne : une couleur franche par fonction (déplacement et poing jaunes, laser orange, missiles rouges, vapeur bleue, saut vert), trait épaissi, tailles inchangées ; signes du pupitre ravivés.
+
 ### Monde
 - En ligne : voitures et autobus sur les boulevards du combat, garées ou abandonnées en travers ; arbres sur les terre-pleins.
 - En ligne : peau du monstre projetée à l'échelle réelle, relief tiré de la texture, ventre et pattes sombres, boue jusqu'à 8 m.
