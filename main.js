@@ -357,7 +357,7 @@ const tTdbP = new THREE.CanvasTexture(tdbP); tTdbP.colorSpace = THREE.SRGBColorS
 const GEO_L = ecranTdb.geometry, GEO_P = new THREE.PlaneGeometry(EC_W * TDB_PW / TDB_W, 2 * EC_H); let tdbPortrait = false;
 /* pupitre calé en bas du champ de vision, quel que soit le format : il suit le rayon issu de l'œil, à 2,44 m, et reste tourné vers le pilote */
 /* regard par défaut sous l'horizon (rad) ; 1er déc. 2026 : abaissé avec le pupitre, qui garde sa place à l'écran — la fenêtre montre le monstre jusqu'aux pieds à courte portée */
-const REG_P = 0.6, REG_L = 0.34;
+const REG_P = 0.6, REG_L = 0.34, regardRepos = () => innerHeight > innerWidth ? -REG_P : -REG_L;
 function placeTdb() { const th = Math.min(1.2, (innerHeight > innerWidth ? REG_P : REG_L) + camera.fov * Math.PI / 360 * (tdbPortrait ? 0.42 : 0.85));
   ecranTdb.position.set(0, 0.12 - 2.44 * Math.sin(th), -0.5 - 2.44 * Math.cos(th)); ecranTdb.rotation.x = -(Math.PI / 2 - th) + 0.24;
   /* replié : la dalle entière tient dans la largeur visible, interrupteurs compris */
@@ -1383,7 +1383,7 @@ addEventListener("pointermove", e => {
   if (!J) return;
   if (document.pointerLockElement === canvas) { if (Math.abs(e.movementX) > 150 || Math.abs(e.movementY) > 150) return; J.lacet -= e.movementX * 0.0022; J.tangage -= e.movementY * 0.0022; }
   else if (glisse && e.pointerId === glisse.id) { J.lacet -= (e.clientX - glisse.x) * 0.005; J.tangage -= (e.clientY - glisse.y) * 0.005; glisse.x = e.clientX; glisse.y = e.clientY; }
-  J.lacet = clamp(J.lacet, -1.25, 1.25); J.tangage = clamp(J.tangage, -0.9, 0.5); J.regardT = performance.now();
+  J.lacet = clamp(J.lacet, -1.25, 1.25); J.tangage = clamp(J.tangage, -0.9, tactile ? regardRepos() + 0.4 : 0.5); J.regardT = performance.now();
 });
 document.querySelectorAll(".pad button[data-k]").forEach(b => { const k = { laser: "laser", missile: "missile", saut: "saut", vannes: "vapeur", frappe: "poing" }[b.dataset.k]; if (k) b.querySelector("svg path")?.setAttribute("d", PIC_C[k]); });
 document.querySelectorAll(".pad button").forEach(b => {
@@ -1845,6 +1845,8 @@ function boucle(t) {
     /* regard, secousses, roulis de la tête */
     J.secousse *= Math.pow(0.05, dt); if (MOINS) J.secousse = Math.min(J.secousse, 0.4); /* skill game-feel, point 6 : mouvement réduit = secousses bridées */
     const sh = J.secousse, tps = t / 1000;
+    /* 30 déc. 2026 (capture de Mauk Tenieb, 9 h 04 : plafond en vue, pupitre hors de l'écran) : au doigt, le regard levé ou baissé revient seul à sa hauteur de repos une seconde après le geste, sauf pendant un tir */
+    if (tactile && !glisse && mode === "combat" && J.laserC <= 0 && performance.now() - (J.regardT || 0) > 1000) J.tangage = lerp(J.tangage, regardRepos(), 1 - Math.pow(0.06, dtr));
     regard.rotation.set(J.tangage + Math.sin(tps * 31) * sh * 0.006, J.lacet + Math.sin(tps * 27) * sh * 0.006, 0, "YXZ");
     tete.rotation.z = lerp(tete.rotation.z, J.chute ? 1.2 : J.eq * 0.12, 1 - Math.pow(0.02, dt));
     tete.position.y = lerp(tete.position.y, J.chute ? 14 : 55 + Math.abs(Math.sin(J.pasPh * Math.PI)) * 0.6, 1 - Math.pow(0.05, dt));

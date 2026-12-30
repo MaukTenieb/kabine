@@ -44,6 +44,10 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne : laser redessiné (trait et éclat) ; l'ancien signe à boîtier ressemblait à une caméra. Remplace le doublement des pictogrammes du pupitre fait le matin.
 - En ligne (insertkoin, borne-responsive.css) : toit de la borne (plante, Kamera) invisible dès qu'un programme s'ouvre.
 
+### 30 déc., 9 h 04 — capture de Mauk Tenieb sur son téléphone
+- En ligne : le regard levé au doigt restait au plafond, pupitre hors de l'écran ; il revient seul à sa hauteur de repos une seconde après le geste, et sa montée se limite à 0,4 rad.
+- En ligne : fond sombre à 68 % sous chaque signe tactile ; les signes du 29 déc. se perdaient sur les poings clairs. Leçon : tester un signe sur le fond le plus clair du jeu, de jour, après un glissement du regard.
+
 ### Monde
 - En ligne : voitures et autobus sur les boulevards du combat, garées ou abandonnées en travers ; arbres sur les terre-pleins.
 - En ligne : peau du monstre projetée à l'échelle réelle, relief tiré de la texture, ventre et pattes sombres, boue jusqu'à 8 m.

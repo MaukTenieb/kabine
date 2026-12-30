@@ -139,8 +139,8 @@ html.ikbar .pad{bottom:calc(44px + max(10px,env(safe-area-inset-bottom)))}
 #hud{font-size:clamp(10px,1.1vmin + 5px,17px)}
 .ecran.titre .touches .kb{width:auto;max-width:100%;height:clamp(22px,3.6vmin,30px)}
 /* 29 déc. 2026, 23 h 25 (Mauk Tenieb : pictogrammes « envahissants ») : zone tactile inchangée, cadre et fond retirés, signe réduit d'un tiers ; la touche s'éclaire sous le doigt ; jauge fine sous laser et missiles */
-@media (pointer:coarse){.pad button,.pad button.laser,.pad button.missile,.pad button.vannes{position:relative;color:#d9cba6!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;opacity:1!important;filter:none!important}
-.pad button::before{content:"";position:absolute;inset:14%;border-radius:50%;background:rgba(255,227,160,.07);z-index:-1}.pad button.large::before,.pad button.gros::before{inset:18% 28%;border-radius:999px}
+@media (pointer:coarse){.pad button,.pad button.laser,.pad button.missile,.pad button.vannes{position:relative;isolation:isolate;color:#ffe3a0!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;opacity:1!important;filter:none!important}
+.pad button::before{content:"";position:absolute;inset:14%;border-radius:50%;background:rgba(8,10,12,.68);z-index:-1}.pad button.large::before,.pad button.gros::before{inset:18% 28%;border-radius:999px}
 .pad button.on::before{background:rgba(255,167,38,.42)}
 .pad button svg{width:calc(var(--tp)*.4);height:calc(var(--tp)*.4)}.pad button.gros svg{width:calc(var(--tp)*.56);height:calc(var(--tp)*.56)}
 .pad button.laser::after,.pad button.missile::after{content:"";position:absolute;left:30%;bottom:16%;width:calc(40%*var(--j,1));height:2px;border-radius:1px;background:#ffa726}.pad button.attend svg{opacity:.35}}
