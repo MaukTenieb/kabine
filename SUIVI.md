@@ -51,6 +51,10 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 ### 30 déc., 9 h 13 — pictogrammes « plus vifs » (Mauk Tenieb ; le jeu « est bien »)
 - En ligne : une couleur franche par fonction (déplacement et poing jaunes, laser orange, missiles rouges, vapeur bleue, saut vert), trait épaissi, tailles inchangées ; signes du pupitre ravivés.
 
+### 30 déc., 9 h 19 — mini-barre et son à la sortie (Mauk Tenieb)
+- Vérifié au téléphone (390 × 844), jeu seul et dans la borne : mini-barre visible et chaque touche accessible au chargement, au menu, au combat et au bilan ; en immersion dans la borne, elle s'efface comme dans SkopoRhogo, la croix la ramène.
+- En ligne : le son se coupe quand le jeu quitte l'écran (téléphone éteint, autre onglet, autre programme de la borne, Kapture) et reprend au retour. Avant, il continuait dans ces trois cas. Wiki, Kamera et Baku Boom déchargent le jeu.
+
 ### Monde
 - En ligne : voitures et autobus sur les boulevards du combat, garées ou abandonnées en travers ; arbres sur les terre-pleins.
 - En ligne : peau du monstre projetée à l'échelle réelle, relief tiré de la texture, ventre et pattes sombres, boue jusqu'à 8 m.
