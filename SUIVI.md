@@ -14,7 +14,7 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 
 ### Cadre du jeu
 - En ligne : titre Kabine, noms KorhoBot et BotRhogo, « © Korhogo™ & KorhoBot™ », anglais par défaut, bouton bilingue, mini-barre d'Insert Koin identique.
-- À vérifier : les URL mauktenieb.github.io/korhobot et /botrhogo mènent au jeu ; la borne de SkopoRhogo lance Kabine contre des Koins.
+- En ligne (vérifié le 31 déc.) : les URL mauktenieb.github.io/korhobot et /botrhogo mènent au jeu ; la borne de SkopoRhogo lance Kabine contre des Koins.
 - En ligne : zéro écriture dans la cabine et les menus ; un seul jeu de signes au trait pour la console, la vitre, le menu, les améliorations et les touches.
 
 ### Cabine et console
@@ -54,6 +54,15 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 ### 30 déc., 9 h 19 — mini-barre et son à la sortie (Mauk Tenieb)
 - Vérifié au téléphone (390 × 844), jeu seul et dans la borne : mini-barre visible et chaque touche accessible au chargement, au menu, au combat et au bilan ; en immersion dans la borne, elle s'efface comme dans SkopoRhogo, la croix la ramène.
 - En ligne : le son se coupe quand le jeu quitte l'écran (téléphone éteint, autre onglet, autre programme de la borne, Kapture) et reprend au retour. Avant, il continuait dans ces trois cas. Wiki, Kamera et Baku Boom déchargent le jeu.
+
+### 31 déc., 15 h 37 — relecture et audit (Mauk Tenieb : « Relis ton travail. Audite le jeu. »)
+- En ligne : définition adaptative réparée. Depuis l'ajout de la chaîne d'effets, seule l'image finale rapetissait ; le calcul 3D restait en pleine taille (canevas 251 × 446, calcul 540 × 957). Il suit désormais (252 × 447, soit 4,6 fois moins de points au plus lent).
+- En ligne : mort et mutation vérifiées à chaque pas (un coup final dans la patte ou une retombée de saut laissait le monstre debout à zéro) ; frapper la carcasse ne relance plus l'agonie ; les missiles d'une partie perdue ne passent plus dans la suivante ; un doigt interrompu par le système ne bloque plus le regard.
+- En ligne : combat et chronomètre en pause quand le jeu quitte l'écran (téléphone éteint, autre onglet, Kapture).
+- En ligne : coup de queue, le signe indique le saut. Robot joueur : reculer échoue 1,8 fois par partie, sauter réussit (lutteur, 3 victoires sur 6 contre 6 sur 6).
+- En ligne : compte des coups vers la lame rétabli (retiré par erreur le 29 déc.), sous la touche du poing au doigt, au bandeau à la souris ; thermomètre jaune, rouge en surchauffe.
+- Mesure (robot joueur, réaction 0,35 s, trois parties par monstre, sans amélioration) : 30 victoires sur 51. Trop durs pour lui : squelette 0/3 (55 % de vie restante), orang-outan 0/3 (35 %). Trop doux : régénérant, amphibie, pustuleux 3/3 avec plus de 75 de structure.
+- À faire : rééquilibrer ces cinq monstres ; téléphone debout dans la borne, laser et saut mordent sur le bas du pupitre ; fluidité à mesurer sur un vrai téléphone.
 
 ### Monde
 - En ligne : voitures et autobus sur les boulevards du combat, garées ou abandonnées en travers ; arbres sur les terre-pleins.

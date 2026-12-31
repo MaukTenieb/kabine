@@ -46,7 +46,7 @@ const EN = {
   "Le bouillonnement s'arrête.": "The boiling stops.", "La mâchoire claque à côté de la vitre.": "The jaw snaps beside the glass.",
   "Il reste échoué, le cou à découvert.": "It lies stranded, neck exposed.", "Il replonge.": "It dives back under.", "Il se cabre. Recule.": "It rears. Back off.",
   "L'onde de choc s'éteint devant toi.": "The shockwave dies out in front of you.", "Le cou s'abaisse, à découvert.": "The neck drops, exposed.",
-  "La queue se dresse : recule.": "The tail rises: back off.", "Il se ramasse. Charge imminente.": "It gathers itself. Charge incoming.", "Coup de queue.": "Tail strike.",
+  "La queue se dresse : saute.": "The tail rises: jump.", "Il se ramasse. Charge imminente.": "It gathers itself. Charge incoming.", "Coup de queue.": "Tail strike.",
   "La queue balaie le vide.": "The tail sweeps empty air.", "Il se retourne, le cou offert.": "It turns around, neck offered.", "Feinte.": "Feint.",
   "La charge te frôle.": "The charge grazes you.", "Il s'arrête, essoufflé, le cou à découvert.": "It stops, winded, neck exposed.",
   "dim.": "Sun", "lun.": "Mon", "mar.": "Tue", "mer.": "Wed", "jeu.": "Thu", "ven.": "Fri", "sam.": "Sat", "janv.": "Jan", "févr.": "Feb", "mars": "Mar", "avr.": "Apr",
@@ -996,7 +996,7 @@ function appliqueForme(f, type) { charger(PEAUX[f]); charger(type === "amphibie"
   wyrmActif(f === "wyrm");
 }
 function nouveau() {
-  effacePlaies();
+  effacePlaies(); vols.splice(0).forEach(u => scene.remove(u.m)); for (const k in tampon) delete tampon[k]; /* 31 déc. 2026 : les missiles d'une partie finissaient dans la suivante */
   robot.position.set(0, 0, 0); robot.rotation.y = 0; corps.rotation.set(0, 0, 0); corps.position.y = 0;
   J = { cap: 0, lacet: 0, tangage: innerHeight > innerWidth ? -REG_P : -REG_L, ch: 15, eq: 0, structure: 100, cabine: 100, bras: 100, jambes: 100, ancre: false, garde: false, chute: false, relev: 0,
         pasT: 0, pasPh: 0, esq: 0, esqDir: new THREE.Vector3(), frappeT: 0, frappeCote: 1, arret: 0, eau: 8, secousse: 0, dernFrappe: 0, laserC: 0, laserT: 0, laserR: 0, mis: nbMis(), misT: 0, sautT: 0, sautCd: 0, gelR: 0 }; robot.position.y = 0; ogives.forEach(o => o.visible = true);
@@ -1057,14 +1057,14 @@ const PIC = {
   cabine: "M3 7c3-3 15-3 18 0l-2 9c-4 2-10 2-14 0zM7 8l1 6M17 8l-1 6", monstre: "M6 3l2 6M18 3l-2 6M5 11c0-2 3-3 7-3s7 1 7 3v4c0 3-3 6-7 6s-7-3-7-6zM9.5 13h.01M14.5 13h.01M10 18h4"
 };
 /* chaque message du jeu devient un signe sur la vitre : rouge = danger, ambre = ouverture, blanc = état */
-const SIGNES = [[/trop loin/, "avance", "b"], [/^QG/, "radio", "b"], [/cou à découvert|cou offert|cou s'abaisse|lâche prise|Impact sur le cou|Laser au cou/, "cou", "a"], [/[Pp]atte brisée|Impact sur la patte/, "patte", "a"], [/Patte arrachée|patte a repoussé|cou repousse/, "repousse", "r"],
+const SIGNES = [[/queue se dresse/, "saut", "r"], [/trop loin/, "avance", "b"], [/^QG/, "radio", "b"], [/cou à découvert|cou offert|cou s'abaisse|lâche prise|Impact sur le cou|Laser au cou/, "cou", "a"], [/[Pp]atte brisée|Impact sur la patte/, "patte", "a"], [/Patte arrachée|patte a repoussé|cou repousse/, "repousse", "r"],
   [/cautéris/, "cautere", "a"], [/agrippe/, "poing", "r"], [/Prise desserrée/, "saisie", "a"], [/Lame/, "lame", "a"], [/issile/, "missile", "b"], [/s'effondre|abattue/, "abattu", "a"], [/Réserve/, "baril", "r"], [/garde|Bouclier/, "garde", "b"], [/Feinte/, "attends", "a"],
   [/En l'air/, "air", "b"], [/Chute/, "chute", "r"], [/relevé/, "releve", "b"], [/Surchauffe/, "vapeur", "r"], [/Brûlure/, "surchauffe", "r"], [/[Pp]us|gorge s'allume en vert/, "pus", "r"], [/[Gg]ivre|gèle/, "givre", "r"], [/Décharge|Arcs/, "elec", "r"], [/rougeoie/, "feu", "r"],
   [/Laser|faisceau/, "laser", "b"], [/Vapeur|Vannes/, "vapeur", "b"], [/[Rr]ecule|Recul/, "recule", "r"], [/pas de côté|bouillonne/, "esquive", "r"], [/[Cc]harge|bondir|ramasse|pique|se dresse/, "esquive", "r"], [/Impact :|gueule claque|Coup de queue|serres|Retombée/, "choc", "r"], [/Impact sur le corps|biais|glisse|frôle|côté|vide|manque|s'éteint|retombe/, "corps", "b"]];
 const COUL_S = { r: "#ff3b28", a: "#ffb300", b: "#ffffff" }, signesH = [];
 const svgP = (k, c = "currentColor", w = 2) => PIC_C[k] ? gSvg(k, c) : `<svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC[k]}"/></svg>`;
 /* 1er déc. 2026 : sur la vitre, seulement le geste à faire tout de suite (esquive, recul, poing, vannes) et l'ouverture du cou ; tout le reste s'affiche au pupitre */
-const VITRE_S = new Set(["esquive", "recule", "poing", "vapeur", "cou"]);
+const VITRE_S = new Set(["saut", "esquive", "recule", "poing", "vapeur", "cou"]);
 function signe(t) { const e = SIGNES.find(([re]) => re.test(t)); if (!e) return; const [, k, c] = e;
   if (signesH[0] && signesH[0].k === k && performance.now() - signesH[0].t < 900) return; signesH.unshift({ k, c, t: performance.now() }); signesH.length = Math.min(signesH.length, 4);
   if (!VITRE_S.has(k) || c === "b") return;
@@ -1075,7 +1075,7 @@ function signe(t) { const e = SIGNES.find(([re]) => re.test(t)); if (!e) return;
   let el = document.getElementById("signe"); if (!el) { el = document.createElement("div"); el.id = "signe"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
   el.style.left = viseur.style.left || "50%"; el.style.top = viseur.style.top || "50%"; el.dataset.k = k;
   const n3 = cl => [0, 1, 2].map(i => `<i class="${cl}" style="animation-delay:${i * 0.12}s"></i>`).join("");
-  el.innerHTML = k === "esquive" ? n3("g") + n3("d") : k === "recule" ? n3("b") : n3("o"); relance(el); }
+  el.innerHTML = k === "esquive" ? n3("g") + n3("d") : k === "recule" ? n3("b") : k === "saut" ? n3("h") : n3("o"); relance(el); }
 function ticket(t) { signe(t); if (/^QG/.test(t)) Son.radio(); if (/s'effondre|collapses/.test(t)) setTimeout(() => Son.dehors("puits", 0.6, 0.75), 900); const d = new Date(); tickets.unshift(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + t); tickets.length = Math.min(tickets.length, 5); }
 
 /* ================= collisions cabine / monstre =================
@@ -1156,6 +1156,7 @@ function frapper() {
   const t = performance.now() / 1000; J.dernFrappe = t;
 }
 function resoudreFrappe() {
+  if (M.etat === "mort") { Son.coup(); return; } /* 31 déc. 2026 : frapper la carcasse relançait son agonie */
   const cible = new THREE.Vector3(); pointFaible.getWorldPosition(cible);
   const oeilP = new THREE.Vector3(); camera.getWorldPosition(oeilP);
   const vers = cible.clone().sub(oeilP), dist = vers.length(); vers.normalize();
@@ -1371,12 +1372,12 @@ let glisse = null;
 canvas.addEventListener("pointerdown", e => {
   Son.init();
   if (e.pointerType === "mouse") {
-    if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
+    if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.()?.catch?.(() => {}); return; }
     if (e.button === 0) appui("frappe"); else if (e.button === 2) appui("laser");
   }
 });
 document.querySelector(".jeu").addEventListener("pointerdown", e => { if (e.pointerType !== "mouse" && !e.target.closest("button")) { Son.init(); glisse = { x: e.clientX, y: e.clientY, id: e.pointerId }; } });
-addEventListener("pointerup", e => { if (glisse && e.pointerId === glisse.id) glisse = null; });
+["pointerup", "pointercancel"].forEach(ev => addEventListener(ev, e => { if (glisse && e.pointerId === glisse.id) glisse = null; }));
 canvas.addEventListener("pointerup", e => { if (e.pointerType === "mouse") { relache("frappe"); relache("laser"); } });
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 addEventListener("pointermove", e => {
@@ -1458,13 +1459,17 @@ function majEssaim(dt) {
     if (!mort && e.etat !== "abattue") e.y = e.etat === "menace" ? e.y : lerp(e.y, 0, dt * 4);
   });
 }
+/* 31 déc. 2026 (audit) : mutation et mort vérifiées à chaque pas, quelle que soit l'arme ; un coup final dans la patte ou une retombée de saut laissait le monstre debout, vie à zéro */
+function acheve() { if (!M || M.etat === "mort") return; if (M.hp <= M.hpMax * 0.35 && M.phase === 1) { M.phase = 3; Son.cri(); ticket("Il mute : plus rapide, plus lourd."); }
+  if (M.hp <= 0) { M.hp = 0; M.plaie = null; M.vol = null; M.etat = "mort"; M.t = 3; ralenti = 2.2; Son.cri(); Son.joue("effondrement", 1); ticket(M.nom + " s'effondre."); } }
 function majMonstre(dt) {
+  acheve();
   if (M.type === "colonie") { majEssaim(dt); if (!M.ajuste) { M.ajuste = true; M.hp = M.hpMax = Math.round(M.hpMax * 0.25); } }
   tetM.getWorldPosition(posTete); const dTete = Math.hypot(posTete.x - robot.position.x, posTete.z - robot.position.z);
   const versJ = new THREE.Vector3(robot.position.x - M.pos.x, 0, robot.position.z - M.pos.z), dist = versJ.length(); versJ.normalize();
   const capVers = Math.atan2(versJ.x, -versJ.z);
   const rapide = (M.phase === 3 ? 1.35 : 1) * DIFF_VIT(nuitN) * fam().vit;
-  if (M.plaie) { M.plaie.t -= dt; if (M.plaie.t <= 0) { M.hp = Math.min(M.hpMax, M.hp + M.plaie.dg); M.plaie = null; ticket("Le cou repousse. Laser pour cautériser."); } }
+  if (M.plaie && M.etat !== "mort") { M.plaie.t -= dt; if (M.plaie.t <= 0) { M.hp = Math.min(M.hpMax, M.hp + M.plaie.dg); M.plaie = null; ticket("Le cou repousse. Laser pour cautériser."); } }
   M.t -= dt; M.faible = Math.max(0, M.faible - dt); if (M.queueT) M.queueT = Math.max(0, M.queueT - dt);
   let cible = capVers, vit = 0;
   if (M.type === "volant" && M.etat !== "mort") {
@@ -1555,7 +1560,7 @@ function majMonstre(dt) {
       const tang = capVers + Math.PI / 2; vit = dTete < 95 ? 9 : dTete > 170 ? 16 : 6;
       cible = dTete > 170 ? capVers : dTete < 95 ? capVers + Math.PI : tang;
       /* coup de queue : le joueur qui le contourne et s'approche par le flanc ou l'arrière se fait balayer */
-      { const face = Math.abs(wrapA(capVers - M.cap)); if (face > 2.3 && dist < 72 && M.t > 0.4 && !M.queueT) { M.etat = "queue"; M.t = 0.95; M.queueT = 14; Son.joue("tonnerre1", 0.6, 1.4); ticket("La queue se dresse : recule."); break; } }
+      { const face = Math.abs(wrapA(capVers - M.cap)); if (face > 2.3 && dist < 72 && M.t > 0.4 && !M.queueT) { M.etat = "queue"; M.t = 0.95; M.queueT = 14; Son.joue("tonnerre1", 0.6, 1.4); ticket("La queue se dresse : saute.") /* 31 déc. 2026 : reculer échouait 1,8 fois par partie, sauter réussit toujours (robot joueur) */; break; } }
       if (M.t <= 0 && dTete > 70) { M.etat = "menace"; M.t = 2.6 / rapide * fam().menace; M.feinte = Math.random() < (fam().feinte ?? 0.3) * (nuitN > 1 ? 1 : 0.6); Son.cri(); ticket("Il se ramasse. Charge imminente."); }
       break; }
     case "queue": vit = 0; cible = M.cap;
@@ -1642,7 +1647,7 @@ function dessineTdb() {
     tg.strokeStyle = AV.g; tg.lineWidth = 2; tg.strokeRect(x0 - 110, 286, 220, 22); tg.fillStyle = etat(J.structure); tg.fillRect(x0 - 108, 288, 216 * clamp(J.structure / 100, 0, 1), 18); }
   /* 2. chaleur (ruban horizontal gradué), laser (charge et recharge), réserve d'eau (huit cases) */
   { const pp = tdbPortrait ? 60 : 46, x = 352 + pp / 2 - 18, w = 798 - x, z = x + pp / 2 + 26; /* 29 déc. 2026, 23 h 25 (Mauk Tenieb : pictogrammes « envahissants ») : la jauge parle, le signe la nomme en petit */
-    pic("surchauffe", x + 18, 58, pp, J.ch > 90 ? AV.r : "#ff7a2e", 7); const k = clamp(J.ch / 100, 0, 1);
+    pic("surchauffe", x + 18, 58, pp, J.ch > 90 ? AV.r : "#ffd21f", 7); const k = clamp(J.ch / 100, 0, 1);
     tg.strokeStyle = AV.g; tg.lineWidth = 4; tg.strokeRect(z, 40, x + w - z, 36);
     tg.fillStyle = J.ch > 90 ? AV.r : J.ch > 75 ? AV.a : AV.v; tg.fillRect(z + 2, 42, (x + w - z - 4) * k, 32);
     tg.fillStyle = AV.r; tg.fillRect(z + (x + w - z) * 0.9, 34, 3, 48);
@@ -1702,7 +1707,7 @@ function dessineTdb() {
   const lu = pg2.createLinearGradient(0, 0, pup.width * 0.6, pup.height); lu.addColorStop(0, "rgba(255,255,255,0.06)"); lu.addColorStop(0.5, "rgba(255,255,255,0)"); pg2.fillStyle = lu; pg2.fillRect(0, 0, pup.width, pup.height);
   majHud();
 }
-const hud = $("hud"), tLaser = document.querySelector(".pad .laser"), tMissile = document.querySelector(".pad .missile");
+const hud = $("hud"), tLaser = document.querySelector(".pad .laser"), tMissile = document.querySelector(".pad .missile"), tPoing = document.querySelector(".pad .gros");
 function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.laserC <= 0;
   const pi = k => (PIC_C[k] || !PICG[k]) ? `<svg viewBox="0 0 24 24" width="1.75em" height="1.75em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PIC_C[k] || PIC[k]}"/></svg>` : gSvg(k, "currentColor", ' width="1.75em" height="1.75em"');
   const jg = (k, c) => `<b class="jg"><i style="width:${Math.round(clamp(k, 0, 1) * 100)}%;background:${c}"></i></b>`, pts = (n, max) => `<b class="pt">${"<i></i>".repeat(Math.max(0, n))}${"<i class=v></i>".repeat(Math.max(0, max - n))}</b>`;
@@ -1711,10 +1716,12 @@ function majHud() { if (!hud || !M) return; const pret = J.laserT <= 0 && J.lase
     + (tactile || pret ? "" : `<span class="e">${pi("laser")}${jg(J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, "#5ccbf2")}</span>`)
     + (J.eau ? "" : `<span class="r">${pi("baril")}</span>`)
     + (tactile ? "" : `<span class="${J.mis ? "" : "e"}">${pi("missile")}${J.mis ? pts(J.mis, nbMis()) : jg(1 - J.misT / (12 - 2 * prog.amel.missiles), "#ffe3a0")}</span>`)
-    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / (25 + 8 * prog.amel.lame), "#ffa726")}</span>` : ""); /* le cou découvert se lit au cadre qui se verrouille sur la vitre */
+    + (J.epee > 0 ? `<span class="a">${pi("lame")}${jg(J.epee / (25 + 8 * prog.amel.lame), "#ffa726")}</span>` : !tactile && J.coups ? `<span class="e">${pi("poing")}${pts(J.coups, 6 - prog.amel.lame)}</span>` : ""); /* le cou découvert se lit au cadre qui se verrouille sur la vitre */
   hud.hidden = !hud.innerHTML;
   if (tactile) { const jl = pret ? 1 : J.laserC > 0 ? 1 - J.laserC / LASER.charge : 1 - J.laserT / LASER.recharge, jm = J.mis ? J.mis / nbMis() : 1 - J.misT / (12 - 2 * prog.amel.missiles);
-    for (const [e, k, v] of [[tLaser, jl, !pret], [tMissile, jm, !J.mis]]) if (e) { e.style.setProperty("--j", clamp(k, 0, 1).toFixed(2)); e.classList.toggle("attend", !!v); } } }
+    for (const [e, k, v] of [[tLaser, jl, !pret], [tMissile, jm, !J.mis]]) if (e) { e.style.setProperty("--j", clamp(k, 0, 1).toFixed(2)); e.classList.toggle("attend", !!v); }
+    /* 31 déc. 2026 : sous le poing, les coups vers la lame, puis sa durée */
+    if (tPoing) tPoing.style.setProperty("--j", clamp(J.epee > 0 ? J.epee / (25 + 8 * prog.amel.lame) : (J.coups || 0) / (6 - prog.amel.lame), 0, 1).toFixed(2)); } }
 
 /* ================= météo réelle (hors page hébergée) ================= */
 const METEO = { k: "nuage", t: null };
@@ -1812,7 +1819,7 @@ function fin(gagne) {
     const suite = () => { if (fini || mode !== "fin") return; fini = true; cancelAnimationFrame(raf); corps.rotation.z = 0; corps.position.y = 0; demarrer(); };
     const pas = () => { if (fini || mode !== "fin") return; const k = Math.min(1, (performance.now() - t0) / D); barre.style.width = k * 100 + "%"; if (k >= 1) return suite(); raf = requestAnimationFrame(pas); };
     raf = requestAnimationFrame(pas);
-    carte.addEventListener("pointerdown", e => { if (!bt.contains(e.target)) t0 = performance.now(); });
+    carte.onpointerdown = e => { if (!bt.contains(e.target)) t0 = performance.now(); };
     carte.querySelectorAll("[data-amel]").forEach(b => b.addEventListener("click", () => setTimeout(suite, 700)));
     $("menu").onclick = () => { fini = true; cancelAnimationFrame(raf); allumage(); }; }
 }
@@ -1824,9 +1831,12 @@ addEventListener("resize", taille); taille();
 let dern = performance.now(), acc = 0, gel = 0, ralenti = 0, rouge = 0;
 const flash = $("flash");
 nouveau(); allumage();
-let moyDt = 1 / 60, dernAjust = 0, modeLeger = false;
+let moyDt = 1 / 60, dernAjust = 0, modeLeger = false, cache = false;
 function boucle(t) {
-  const dtr = Math.min(0.1, (t - dern) / 1000); dern = t;
+  const trou = t - dern, dtr = Math.min(0.1, trou / 1000); dern = t;
+  /* 31 déc. 2026 : écran éteint, autre onglet ou calque posé devant = combat en pause, chronomètre compris */
+  if (J && mode === "combat" && (cache || trou > 1000)) J.debut += trou;
+  if (cache && mode === "combat") { requestAnimationFrame(boucle); return; }
   /* fluidité : résolution adaptative, vise 55 images par seconde et plus */
   moyDt = moyDt * 0.95 + dtr * 0.05;
   if (t - dernAjust > 1500) { dernAjust = t; const pr = renderer.getPixelRatio(), max = Math.min(matchMedia("(pointer:coarse)").matches ? 1.5 : 2, devicePixelRatio || 1);
@@ -1835,7 +1845,7 @@ function boucle(t) {
     /* mode léger, une seule fois : si la définition touche déjà son plancher et que l'image reste lente (carte graphique intégrée), on coupe le halo lumineux et l'ombre de la cabine, et on abaisse le plancher */
     /* 1er déc. 2026 : la définition sous 1 crénelait tout ; le mode léger passe avant, et le plancher remonte à 0,7 */
     else if (moyDt > 1 / 40 && pr <= Math.min(1, max) + 0.01 && !modeLeger) { modeLeger = true; bloom.enabled = false; soleilCab.castShadow = false; soleil.shadow.mapSize.set(512, 512); soleil.shadow.map?.dispose(); soleil.shadow.map = null; moyDt = 1 / 50; }
-    const npr = moyDt > 1 / 45 ? Math.max(Math.min(max, modeLeger ? 0.7 : 1), pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); taille(); } }
+    const npr = moyDt > 1 / 45 ? Math.max(Math.min(max, modeLeger ? 0.7 : 1), pr - 0.15) : moyDt < 1 / 58 ? Math.min(max, pr + 0.1) : pr; if (Math.abs(npr - pr) > 0.01) { renderer.setPixelRatio(npr); composer.setPixelRatio(npr); /* 31 déc. 2026 : la chaîne d'effets suit enfin la définition ; avant, elle calculait toujours en pleine taille */ taille(); } }
   if (ralenti > 0) ralenti -= dtr;
   let dt = dtr * (ralenti > 0 ? 0.3 : 1); if (gel > 0) { gel -= dtr; dt = 0; }
   try {
@@ -1895,6 +1905,6 @@ window.__ikBoom = () => { mode = "interrompu"; try { document.exitPointerLock?.(
 function horsEcran() { if (document.hidden || !innerWidth) return true;
   try { const c = window.frameElement; if (!c) return false; const r = c.getBoundingClientRect(), d = c.ownerDocument; if (d.hidden || !c.getClientRects().length || r.width < 2) return true;
     return [0.2, 0.5, 0.8].every(k => { const e = d.elementFromPoint(r.left + r.width * k, r.top + r.height * 0.5); return e && e !== c && !e.contains(c); }); } catch (e) { return false; } }
-function gardeSon() { const c = Son.ctx; if (!c) return; if (mode === "interrompu" || horsEcran()) { if (c.state === "running") c.suspend(); } else if (c.state === "suspended") c.resume().catch(() => {}); }
+function gardeSon() { cache = horsEcran(); const c = Son.ctx; if (!c) return; if (mode === "interrompu" || cache) { if (c.state === "running") c.suspend(); } else if (c.state === "suspended") c.resume().catch(() => {}); }
 setInterval(gardeSon, 250); document.addEventListener("visibilitychange", gardeSon); addEventListener("pagehide", () => Son.ctx?.suspend()); addEventListener("pageshow", e => { if (e.persisted && mode === "interrompu") location.reload(); });
 window.__cabine = { PETROLE, ticket, surfaceMonstre, plaieVisee, get plaies() { return plaies.length; }, get modeLeger() { return modeLeger; }, composer, bloom, get aoPass() { return aoPass; }, get modeleVu() { return modeleVu; }, get MOD() { return MOD; }, WY, SQ, touche, sauter, VT, trace, get M() { return M; }, set forme(f) { choixForme = f; choix = f || "partie"; }, fin, get prog() { return prog; }, bras, allumage, missiles, get vols() { return vols; }, frappeT: () => J.frappeT, Son, penetration, TETE_SPH, tetM, monstre, zoneMorte, appui, relache, majTampon, get tampon() { return tampon; }, get cou() { const v = new THREE.Vector3(); pointFaible.getWorldPosition(v); return v; }, demarrer, set nuit(n) { nuitN = n; }, get tickets() { return tickets; }, get J() { return J; }, get M() { return M; }, get essaim() { return essaim; }, get mode() { return mode; }, frapper, laser, resoudreFrappe, vannes, camera, scene, renderer, tete, regard, robot, simule(n, dt = 0.05) { for (let i = 0; i < n; i++) { if (mode !== "combat") break; majRobot(dt); if (mode === "combat") { majMonstre(dt); animer(dt, performance.now() / 1000 + i * dt); separer(); } } } };
