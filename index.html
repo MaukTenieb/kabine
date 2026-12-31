@@ -147,6 +147,9 @@ html.ikbar .pad{bottom:calc(44px + max(10px,env(safe-area-inset-bottom)))}
 /* 30 déc. 2026, 9 h 13 (Mauk Tenieb : pictogrammes « plus vifs ») : une couleur franche par fonction, trait épaissi, taille inchangée */
 .pad button{color:#ffd21f!important}.pad button.laser{color:#ff9a1a!important}.pad button.missile{color:#ff5038!important}.pad button.vannes{color:#35d6ff!important}.pad button.saut{color:#8dff5a!important}.pad button.garde{color:#c79bff!important}.pad button.gros{color:#ffd21f!important}
 .pad button svg{stroke-width:2.7}.pad button.missile::after{background:#ff5038}}
+/* 31 déc. 2026, 21 h 09 : téléphone debout : armes sur deux rangées de trois au lieu de trois ou quatre rangées de deux, le pupitre reste dégagé ; surface des touches inchangée */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:600px){.pad.g{left:max(10px,env(safe-area-inset-left))!important}.pad.d{right:max(10px,env(safe-area-inset-right))!important;grid-template-columns:repeat(3,var(--tp))!important}
+.pad.d .laser{order:1}.pad.d .saut{order:2}.pad.d .vannes{order:3}.pad.d .missile{order:4}.pad.d .garde{order:5}.pad.d .gros{order:6;grid-column:span 2}.pad.d .garde:not([hidden])~.gros{grid-column:auto}.pad.d .garde:not([hidden])~.gros::before{inset:12% 4%}}
 </style>
 <script src="../insertkoin/de.js" defer></script></head>
 <body>

@@ -1011,6 +1011,7 @@ function nouveau() {
   ailes.visible = volant; pattes.forEach(p => { p.hanche.visible = !volant; p.hanche.userData.peau.visible = !volant; }); queue[0].visible = true; corps.scale.set(volant ? 0.55 : 1, volant ? 0.5 : 1, volant ? 0.85 : 1);
   appliqueForme(forme, type);
   M = { forme, type, alt: volant ? 90 : 0, ang: 0, pos: new THREE.Vector3(0, 0, -250), cap: 0, hp: 4800 * DIFF(nuitN) * PV[type], hpMax: 4800 * DIFF(nuitN) * PV[type], etat: "rode", t: 4, faible: 0, phase: 1, chargeDir: new THREE.Vector3(), vit: 0, gait: 0, dernPas: 0, cri: 0 };
+  M.hp = M.hpMax *= fam().pv || 1; /* 31 déc. 2026 : vie et force réglées par famille au robot joueur */
   essaim.forEach(e => e.g.visible = false); modeleSculpte(forme); pouvoirs(forme); { const o = LORE[forme] || LORE[type]; M.nom = o[0]; M.filiation = o[1]; }
   if (type === "colonie") { if (!essaim.length) for (let i = 0; i < 4; i++) { const g = monstre.clone(true); g.traverse(o => { if (o.isSkinnedMesh) o.bind(new THREE.Skeleton(o.skeleton.bones.map(b => g.getObjectByName(b.name)), o.skeleton.boneInverses.map(x => x.clone())), o.bindMatrix); }); g.scale.setScalar(0.42); scene.add(g); essaim.push({ g }); }
     essaim.forEach((e, i) => Object.assign(e, { ang: i * 1.57 + 0.8, etat: "rode", t: 8 + i * 3, pos: new THREE.Vector3(Math.cos(i * 1.57) * 200, 0, -300 + Math.sin(i * 1.57) * 120), dir: new THREE.Vector3(), cap: 0, y: 0 })) && essaim.forEach(e => e.g.visible = true); }
@@ -1148,7 +1149,7 @@ const peut = () => mode === "combat" && !J.chute && J.arret <= 0;
 /* 29 nov. 2026 — audit : à 62 m, le poing restait hors de portée 70 à 100 % du combat ; 90 m et des approches plus serrées le rendent central */
 const PORTEE_POING = 90;
 /* familles : chaque forme règle vitesse, durée de menace, fenêtre du cou, feintes et dons propres (cou qui repousse, saisie) */
-const FAM = { hydre: { vit: 0.95, menace: 1.25, cou: 1.1, feinte: 0.15, repousse: true }, drake: { vit: 1.3, menace: 0.75, cou: 0.8, feinte: 0.35 }, squelette: { vit: 1.15, menace: 0.9, cou: 0.6, feinte: 0.45 }, brasier: { vit: 1.05, menace: 1, cou: 0.9, feinte: 0.2 }, pustule: { vit: 0.8, menace: 1.35, cou: 1.2, feinte: 0.1 }, regenere: { vit: 1, menace: 1, cou: 1, feinte: 0.25, repousse: true }, orang: { vit: 1.1, menace: 0.8, cou: 0.9, saisie: true }, givre: { vit: 0.85, menace: 1.2, cou: 1.1 }, salamandre: { vit: 1.2, menace: 0.9, cou: 0.8 }, wyrm: { vit: 1.1, menace: 0.8, cou: 0.9 }, griffon: { vit: 1.15, menace: 0.85, cou: 0.9 }, wyverne: { vit: 1, menace: 1, cou: 1 } };
+const FAM = { hydre: { vit: 0.95, menace: 1.25, cou: 1.1, feinte: 0.15, repousse: true }, drake: { vit: 1.3, menace: 0.75, cou: 0.8, feinte: 0.35 }, squelette: { vit: 1.15, menace: 0.9, cou: 0.8, feinte: 0.35, pv: 0.75 }, brasier: { vit: 1.05, menace: 1, cou: 0.9, feinte: 0.2 }, pustule: { pv: 1.3, dg: 1.45, vit: 0.9, menace: 1.15, cou: 1.2, feinte: 0.1 }, regenere: { pv: 1.12, dg: 1.05, vit: 1, menace: 1, cou: 1, feinte: 0.25, repousse: true }, orang: { vit: 1.1, menace: 0.9, cou: 1, saisie: true, pv: 0.95, etreinte: 0.13 }, amphibie: { vit: 1, menace: 0.9, cou: 0.85, pv: 1.35, dg: 1.15 }, givre: { vit: 0.85, menace: 1.2, cou: 1.1 }, salamandre: { vit: 1.2, menace: 0.9, cou: 0.8 }, wyrm: { vit: 1.1, menace: 0.8, cou: 0.9 }, griffon: { vit: 1.15, menace: 0.85, cou: 0.9 }, wyverne: { vit: 1, menace: 1, cou: 1 } };
 const fam = () => FAM[M.forme] || { vit: 1, menace: 1, cou: 1, feinte: 0.3 };
 function frapper() {
   if (!peut() || J.frappeT > 0 || J.garde) return;
@@ -1425,7 +1426,7 @@ function majRobot(dt) {
 }
 function blesser(f) {
   if (robot.position.y > 6) { ticket("En l'air : le coup passe sous toi."); return; }
-  let dg = 18 * DIFF_DG(nuitN) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
+  let dg = 18 * DIFF_DG(nuitN) * (fam().dg || 1) * f * (M.type === "colonie" ? 0.6 : 1) * (M.phase === 3 ? 1.3 : 1) * (1 - 0.12 * prog.amel.blindage); if (J.garde) dg *= 0.35;
   J.structure -= dg; const zone = J.garde ? "bras" : ["cabine", "bras", "jambes", "structure"][Math.floor(Math.random() * 4)];
   if (zone !== "structure") J[zone] = Math.max(0, J[zone] - dg * 1.5);
   J.eq += (0.45 + dg / 40) * (J.ancre ? 0.3 : 1) * (Math.random() < .5 ? -1 : 1);
@@ -1547,7 +1548,7 @@ function majMonstre(dt) {
           if (dTete < 80 || dc < 105) blesser(0.65); else ticket("L'onde de choc s'éteint devant toi.");
           M.etat = "recul"; M.t = 4.5; M.faible = 4.5 * fam().cou; ticket("Le cou s'abaisse, à découvert."); }
         break;
-      case "saisie": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, 0.4, dt * 4); J.secousse += dt * 5; M.saisieDg += dt; if (M.saisieDg > 0.8) { M.saisieDg = 0; blesser(0.15); }
+      case "saisie": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, 0.4, dt * 4); J.secousse += dt * 5; M.saisieDg += dt; if (M.saisieDg > 0.8) { M.saisieDg = 0; blesser(fam().etreinte || 0.15); }
         if (M.t <= 0) { M.etat = "recul"; M.t = 4.5; M.faible = 4.5 * fam().cou; ticket("Il lâche prise, le cou à découvert."); }
         break;
       case "recul": vit = 0; cible = capVers; corps.rotation.x = lerp(corps.rotation.x, 0.18, dt * 2);

@@ -62,7 +62,11 @@ Ce document recense les demandes de Mauk Tenieb pour Kabine, leur état vérifi�
 - En ligne : coup de queue, le signe indique le saut. Robot joueur : reculer échoue 1,8 fois par partie, sauter réussit (lutteur, 3 victoires sur 6 contre 6 sur 6).
 - En ligne : compte des coups vers la lame rétabli (retiré par erreur le 29 déc.), sous la touche du poing au doigt, au bandeau à la souris ; thermomètre jaune, rouge en surchauffe.
 - Mesure (robot joueur, réaction 0,35 s, trois parties par monstre, sans amélioration) : 30 victoires sur 51. Trop durs pour lui : squelette 0/3 (55 % de vie restante), orang-outan 0/3 (35 %). Trop doux : régénérant, amphibie, pustuleux 3/3 avec plus de 75 de structure.
-- À faire : rééquilibrer ces cinq monstres ; téléphone debout dans la borne, laser et saut mordent sur le bas du pupitre ; fluidité à mesurer sur un vrai téléphone.
+- À faire : fluidité à mesurer sur un vrai téléphone.
+
+### 31 déc., 21 h 09 — équilibre et touches (Mauk Tenieb : « Fais au mieux. »)
+- En ligne : vie, force et fenêtre du cou réglées par famille pour cinq monstres. Robot joueur, huit parties chacun : squelette 7, régénérant 7, orang-outan 4, amphibie 4, pustuleux 4 (avant : 0/3, 3/3, 0/3, 3/3, 3/3).
+- En ligne : téléphone debout, les armes sur deux rangées de trois ; le pupitre reste dégagé de 320 à 430 px de large, garde comprise (avant, jusqu'à 41 px de chevauchement). Surface des touches inchangée.
 
 ### Monde
 - En ligne : voitures et autobus sur les boulevards du combat, garées ou abandonnées en travers ; arbres sur les terre-pleins.
